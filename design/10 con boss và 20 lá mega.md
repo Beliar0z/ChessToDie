@@ -33,7 +33,7 @@ mega 2 -  Lãnh địa Satariel : 1 tạo 1 vùng( 6 ô) ko thể bị nhìn th�
 
 #9 Beelzebub
 Mega 1: đảo ngược nhận thức các quân cờ tiêu diệt quân đồng minh sẽ bị đảo ngược thành quân chết thay vì quân ăn (ví dụ là con hậu đối phương vùa ăn quân vua thì lá này sẽ đảo ngược quân vua sẽ hồi sinh còn hậu sẽ chết )
-Mega 2 - Lãnh địa Ghagiel: hoán đổi
+Mega 2 - Lãnh địa Ghagiel: Với mỗi hiệu ứng bất lợi nhận từ đối phương sẽ gấp 2 lần về thời gian hoặc số lượng đồng thời giảm gấp 2 thời gian hoặc số lượng nhận vào từ đối phương(áp dụng hiệu ứng kéo dài xuyên suốt ván đấu) .
 
 #10
 Mega 1 : tạo 1 clone của 1 quân cờ đồng minh hoặc đối phương bất kì trên sân(kể cả siêu quân).Quân cờ này ko bị giới hạn thời gian cũng như có thể thực hiện các các việc ăn quân như bthg .Chỉ bị tiêu diệt khi bị ăn  
