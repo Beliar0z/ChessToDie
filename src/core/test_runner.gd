@@ -8,7 +8,7 @@ func _init() -> void:
 	print("==================================================")
 
 	var tests_passed: int = 0
-	var total_tests: int = 20
+	var total_tests: int = 30
 
 	if test_standard_fide_moves():
 		tests_passed += 1
@@ -164,9 +164,89 @@ func _init() -> void:
 
 	if test_remaining_passives_11_12_14_17_18_19():
 		tests_passed += 1
-		print("[PASS] 20/20: test_remaining_passives_11_12_14_17_18_19")
+		print("[PASS] 20/26: test_remaining_passives_11_12_14_17_18_19")
 	else:
-		print("[FAIL] 20/20: test_remaining_passives_11_12_14_17_18_19")
+		print("[FAIL] 20/26: test_remaining_passives_11_12_14_17_18_19")
+		quit(1)
+		return
+
+	if test_mega_database_and_boss_profiles():
+		tests_passed += 1
+		print("[PASS] 21/26: test_mega_database_and_boss_profiles")
+	else:
+		print("[FAIL] 21/26: test_mega_database_and_boss_profiles")
+		quit(1)
+		return
+
+	if test_mega_slot_and_baal_black_crow():
+		tests_passed += 1
+		print("[PASS] 22/26: test_mega_slot_and_baal_black_crow")
+	else:
+		print("[FAIL] 22/26: test_mega_slot_and_baal_black_crow")
+		quit(1)
+		return
+
+	if test_asmodeus_bomb_and_golachab_curse():
+		tests_passed += 1
+		print("[PASS] 23/26: test_asmodeus_bomb_and_golachab_curse")
+	else:
+		print("[FAIL] 23/26: test_asmodeus_bomb_and_golachab_curse")
+		quit(1)
+		return
+
+	if test_astaroth_evolution_to_king():
+		tests_passed += 1
+		print("[PASS] 24/26: test_astaroth_evolution_to_king")
+	else:
+		print("[FAIL] 24/26: test_astaroth_evolution_to_king")
+		quit(1)
+		return
+
+	if test_beelzebub_reverse_kill_and_ghagiel_x2():
+		tests_passed += 1
+		print("[PASS] 25/26: test_beelzebub_reverse_kill_and_ghagiel_x2")
+	else:
+		print("[FAIL] 25/26: test_beelzebub_reverse_kill_and_ghagiel_x2")
+		quit(1)
+		return
+
+	if test_boss_ai_fog_of_war_turn():
+		tests_passed += 1
+		print("[PASS] 26/30: test_boss_ai_fog_of_war_turn")
+	else:
+		print("[FAIL] 26/30: test_boss_ai_fog_of_war_turn")
+		quit(1)
+		return
+
+	if test_campaign_checkpoint_and_defeat_consolation():
+		tests_passed += 1
+		print("[PASS] 27/30: test_campaign_checkpoint_and_defeat_consolation")
+	else:
+		print("[FAIL] 27/30: test_campaign_checkpoint_and_defeat_consolation")
+		quit(1)
+		return
+
+	if test_campaign_shop_unlock_and_qliphoth_seals():
+		tests_passed += 1
+		print("[PASS] 28/30: test_campaign_shop_unlock_and_qliphoth_seals")
+	else:
+		print("[FAIL] 28/30: test_campaign_shop_unlock_and_qliphoth_seals")
+		quit(1)
+		return
+
+	if test_divine_card_deck_cap_progression():
+		tests_passed += 1
+		print("[PASS] 29/30: test_divine_card_deck_cap_progression")
+	else:
+		print("[FAIL] 29/30: test_divine_card_deck_cap_progression")
+		quit(1)
+		return
+
+	if test_tavern_and_boss_room_3d_scenes_load():
+		tests_passed += 1
+		print("[PASS] 30/30: test_tavern_and_boss_room_3d_scenes_load")
+	else:
+		print("[FAIL] 30/30: test_tavern_and_boss_room_3d_scenes_load")
 		quit(1)
 		return
 
@@ -882,11 +962,11 @@ func test_multi_target_sequencing() -> bool:
 
 	return true
 
-# 14. Card Icons (51 SVGs) & VFXManager Integration test
+# 14. Card Icons (71 Cards: 51 Base + 20 Mega) & VFXManager Integration test
 func test_card_icons_and_vfx_integration() -> bool:
 	var all_cards: Dictionary = CardDatabase.get_all_cards()
-	if all_cards.size() != 51:
-		print("Expected 51 cards in CardDatabase, got %d." % all_cards.size())
+	if all_cards.size() != 71:
+		print("Expected 71 cards in CardDatabase (51 base + 20 Mega), got %d." % all_cards.size())
 		return false
 
 	for id_key in all_cards.keys():
@@ -1384,5 +1464,571 @@ func test_remaining_passives_11_12_14_17_18_19() -> bool:
 	if not is_equal_approx(b_rook.current_points, 6.0):
 		print("PASSIVE_19 failed to buff affected piece +2 pts: pts=%f" % b_rook.current_points)
 		return false
+
+	return true
+
+# 21. Mega Database (20 Mega Cards) & 10 Qliphoth Boss Profiles
+func test_mega_database_and_boss_profiles() -> bool:
+	var all_cards: Dictionary = CardDatabase.get_all_cards()
+	if all_cards.size() != 71:
+		print("Expected 71 total cards, got %d." % all_cards.size())
+		return false
+
+	for i in range(1, 21):
+		var mid: String = "MEGA_%02d" % i
+		var card: CardResource = CardDatabase.get_card(mid)
+		if card == null or not card.is_mega():
+			print("Missing or non-mega card: %s" % mid)
+			return false
+		var expected_icon: String = "res://assets/sprites/cards/art/mega_%02d.png" % i
+		if card.icon_path != expected_icon:
+			print("Invalid icon_path for %s: %s" % [mid, card.icon_path])
+			return false
+		if card.boss_index < 1 or card.boss_index > 10:
+			print("Invalid boss_index for %s: %d" % [mid, card.boss_index])
+			return false
+
+	var bosses: Array[Dictionary] = BossDatabase.get_all_bosses()
+	if bosses.size() != 10:
+		print("Expected 10 Qliphoth bosses, got %d." % bosses.size())
+		return false
+
+	for idx in range(1, 11):
+		var b: Dictionary = BossDatabase.get_boss(idx)
+		if b.is_empty():
+			print("Missing boss id=%d" % idx)
+			return false
+		var expected_door: String = "res://assets/models/door_%02d.glb" % idx
+		if String(b.get("door_model_path", "")) != expected_door:
+			print("Invalid door_model_path for boss %d: %s" % [idx, str(b.get("door_model_path", ""))])
+			return false
+		var mc: Array = b.get("mega_cards", [])
+		if mc.size() != 2:
+			print("Boss %d does not have 2 mega_cards." % idx)
+			return false
+		var b_deck: Array[CardResource] = BossDatabase.build_boss_deck(idx)
+		if b_deck.size() != CardEngine.DECK_SIZE:
+			print("Boss %d deck size invalid: %d" % [idx, b_deck.size()])
+			return false
+
+	return true
+
+# 22. MegaSlot & Baal's Black Crow (diagonal 1..3 + Knight L-jump)
+func test_mega_slot_and_baal_black_crow() -> bool:
+	var tm: TurnManager = TurnManager.new()
+	tm.board._init_empty_grid()
+	tm.board.set_piece(Vector2i(4, 0), PieceData.new(PieceData.PieceType.KING, PieceData.Team.WHITE))
+	tm.board.set_piece(Vector2i(4, 7), PieceData.new(PieceData.PieceType.KING, PieceData.Team.BLACK))
+	tm.current_phase = TurnManager.Phase.MAIN_PHASE
+	tm.current_turn_team = PieceData.Team.WHITE
+
+	var mega_baal: CardResource = CardDatabase.get_card("MEGA_07")
+	tm.white_engine.hand.append(mega_baal)
+	if not tm.play_mega_card(mega_baal, [Vector2i(3, 3), Vector2i(0, 0)]):
+		print("Failed to play MEGA_07 (Baal Black Crow).")
+		return false
+
+	# Verify MegaSlot recorded MEGA_07 for White
+	var slot: Dictionary = tm.mega_manager.get_mega_slot(PieceData.Team.WHITE)
+	var slot_card: CardResource = slot.get("card", null) as CardResource
+	if slot_card == null or slot_card.id != "MEGA_07":
+		print("MegaSlot did not store MEGA_07 for White.")
+		return false
+
+	# Verify 2 Black Crows spawned
+	var crow: PieceData = tm.board.get_piece(Vector2i(3, 3))
+	var crow2: PieceData = tm.board.get_piece(Vector2i(0, 0))
+	if crow == null or crow.type != PieceData.PieceType.BLACK_CROW or crow.points != 4 or crow2 == null or crow2.type != PieceData.PieceType.BLACK_CROW:
+		print("MEGA_07 failed to spawn 2 Black Crows with 4 points.")
+		return false
+
+	# Verify movement of Black Crow at (3, 3):
+	# Diagonal up to 3 squares: (6, 6) valid, (7, 7) out of 3-step range
+	# Knight L-jump: (4, 5), (5, 4) valid
+	var moves: Array[Vector2i] = MoveValidator.get_legal_moves(tm.board, Vector2i(3, 3), false)
+	if not moves.has(Vector2i(6, 6)) or moves.has(Vector2i(7, 7)):
+		print("Black Crow diagonal 3-square range check failed.")
+		return false
+	if not moves.has(Vector2i(4, 5)) or not moves.has(Vector2i(5, 4)):
+		print("Black Crow Knight L-jump check failed.")
+		return false
+
+	return true
+
+# 23. Asmodeus Bomb (3-turn countdown, radius 2 explosion) & Golachab Curse (moves * dist > 8 explodes)
+func test_asmodeus_bomb_and_golachab_curse() -> bool:
+	# Part A: Asmodeus Bomb (MEGA_11)
+	var tm: TurnManager = TurnManager.new()
+	tm.board._init_empty_grid()
+	tm.board.set_piece(Vector2i(0, 0), PieceData.new(PieceData.PieceType.KING, PieceData.Team.WHITE))
+	tm.board.set_piece(Vector2i(7, 7), PieceData.new(PieceData.PieceType.KING, PieceData.Team.BLACK))
+
+	var carrier: PieceData = PieceData.new(PieceData.PieceType.ROOK, PieceData.Team.BLACK)
+	var nearby_ally: PieceData = PieceData.new(PieceData.PieceType.KNIGHT, PieceData.Team.WHITE)
+	var nearby_immortal: PieceData = PieceData.new(PieceData.PieceType.BISHOP, PieceData.Team.BLACK)
+	nearby_immortal.is_immortal = true
+	nearby_immortal.immortal_turns = 10
+	var far_piece: PieceData = PieceData.new(PieceData.PieceType.PAWN, PieceData.Team.BLACK)
+
+	tm.board.set_piece(Vector2i(4, 4), carrier)
+	tm.board.set_piece(Vector2i(2, 4), nearby_ally) # dist 2 -> dies
+	tm.board.set_piece(Vector2i(5, 5), nearby_immortal) # dist 1 -> immortal survives
+	tm.board.set_piece(Vector2i(1, 4), far_piece) # dist 3 -> outside radius, survives
+
+	tm.current_phase = TurnManager.Phase.MAIN_PHASE
+	tm.current_turn_team = PieceData.Team.WHITE
+	var card_bomb: CardResource = CardDatabase.get_card("MEGA_11")
+	tm.white_engine.hand.append(card_bomb)
+	if not tm.play_mega_card(card_bomb, [Vector2i(4, 4)]) or carrier.bomb_turns != 3:
+		print("MEGA_11 failed to plant 3-turn bomb.")
+		return false
+
+	# 3 turn transitions -> bomb_turns: 3 -> 2 -> 1 -> 0 (EXPLODE)
+	tm.end_turn()
+	if tm.board.get_piece(Vector2i(4, 4)) == null:
+		print("Asmodeus bomb exploded too early on tick 1.")
+		return false
+	tm.end_turn()
+	if tm.board.get_piece(Vector2i(4, 4)) == null:
+		print("Asmodeus bomb exploded too early on tick 2.")
+		return false
+	tm.end_turn()
+
+	if tm.board.get_piece(Vector2i(4, 4)) != null or tm.board.get_piece(Vector2i(2, 4)) != null:
+		print("Asmodeus bomb failed to destroy carrier and radius-2 piece on tick 3.")
+		return false
+	if tm.board.get_piece(Vector2i(5, 5)) != nearby_immortal or tm.board.get_piece(Vector2i(1, 4)) != far_piece:
+		print("Asmodeus bomb wrongly destroyed immortal or out-of-range piece.")
+		return false
+
+	# Part B: Golachab Curse (MEGA_12)
+	var tm2: TurnManager = TurnManager.new()
+	tm2.board._init_empty_grid()
+	tm2.board.set_piece(Vector2i(0, 0), PieceData.new(PieceData.PieceType.KING, PieceData.Team.WHITE))
+	tm2.board.set_piece(Vector2i(7, 7), PieceData.new(PieceData.PieceType.KING, PieceData.Team.BLACK))
+	var b_rook: PieceData = PieceData.new(PieceData.PieceType.ROOK, PieceData.Team.BLACK)
+	tm2.board.set_piece(Vector2i(0, 5), b_rook)
+	tm2.current_phase = TurnManager.Phase.MAIN_PHASE
+	tm2.current_turn_team = PieceData.Team.WHITE
+
+	var card_gola: CardResource = CardDatabase.get_card("MEGA_12")
+	tm2.white_engine.hand.append(card_gola)
+	tm2.play_mega_card(card_gola, [Vector2i(0, 5)])
+	if b_rook.golachab_curse_turns <= 0:
+		print("MEGA_12 failed to curse target Rook.")
+		return false
+
+	# Switch to Black: Move 1: (0, 5) -> (3, 5) (dist 3, moves=1, 1*3 = 3 <= 8 -> survives)
+	tm2.current_turn_team = PieceData.Team.BLACK
+	tm2.current_phase = TurnManager.Phase.MAIN_PHASE
+	if not tm2.execute_move(Vector2i(0, 5), Vector2i(3, 5)):
+		print("Golachab move 1 failed.")
+		return false
+	if tm2.board.get_piece(Vector2i(3, 5)) != b_rook:
+		print("Golachab exploded too early (1*3 = 3 <= 8).")
+		return false
+
+	# White dummy move (0, 0) -> (1, 0)
+	tm2.execute_move(Vector2i(0, 0), Vector2i(1, 0))
+
+	# Black Move 2: (3, 5) -> (6, 5) (dist 3, total_dist=6, moves=2 -> 2*6 = 12 > 8 -> EXPLODES!)
+	if not tm2.execute_move(Vector2i(3, 5), Vector2i(6, 5)):
+		print("Golachab move 2 failed.")
+		return false
+	if tm2.board.get_piece(Vector2i(6, 5)) != null or not tm2.board.grave_black.has(b_rook):
+		print("Golachab cursed Rook did not explode when moves*dist = 12 > 8.")
+		return false
+
+	return true
+
+# 24. Astaroth Evolution (MEGA_13): steal points -> Rook (5) -> Queen (9) -> King (25)
+func test_astaroth_evolution_to_king() -> bool:
+	var tm: TurnManager = TurnManager.new()
+	tm.board._init_empty_grid()
+	tm.board.set_piece(Vector2i(0, 0), PieceData.new(PieceData.PieceType.KING, PieceData.Team.WHITE))
+	tm.board.set_piece(Vector2i(7, 7), PieceData.new(PieceData.PieceType.KING, PieceData.Team.BLACK))
+
+	# White Pawn (1 pt) at (3, 1) evolves
+	var evo_pawn: PieceData = PieceData.new(PieceData.PieceType.PAWN, PieceData.Team.WHITE)
+	tm.board.set_piece(Vector2i(3, 1), evo_pawn)
+	# Black Rook (5 pts) at (4, 2) -> Pawn captures diagonally -> 1 + 5 = 6 pts (>= 5 -> Rook movement!)
+	tm.board.set_piece(Vector2i(4, 2), PieceData.new(PieceData.PieceType.ROOK, PieceData.Team.BLACK))
+
+	tm.current_phase = TurnManager.Phase.MAIN_PHASE
+	tm.current_turn_team = PieceData.Team.WHITE
+	var card_ast: CardResource = CardDatabase.get_card("MEGA_13")
+	tm.white_engine.hand.append(card_ast)
+	if not tm.play_mega_card(card_ast, [Vector2i(3, 1)]) or not evo_pawn.is_evolving:
+		print("MEGA_13 failed to mark White Pawn as evolving.")
+		return false
+
+	if not tm.execute_move(Vector2i(3, 1), Vector2i(4, 2)):
+		print("Evolving pawn failed to capture Rook at (4, 2).")
+		return false
+	if evo_pawn.points != 6:
+		print("Expected evolving pawn to have 6 points, got %d." % evo_pawn.points)
+		return false
+
+	# At 6 pts (>= 5), should move like a Rook (e.g. (4, 2) -> (4, 6))
+	var rook_tier_moves: Array[Vector2i] = MoveValidator.get_legal_moves(tm.board, Vector2i(4, 2), false)
+	if not rook_tier_moves.has(Vector2i(4, 6)):
+		print("Evolving piece at 6 pts did not gain Rook movement.")
+		return false
+
+	# Place Black Rook (5 pts) at (4, 5) -> capture -> 6 + 5 = 11 pts (Super Rook / Queen+ tier)
+	tm.board.set_piece(Vector2i(4, 5), PieceData.new(PieceData.PieceType.ROOK, PieceData.Team.BLACK))
+	tm.current_turn_team = PieceData.Team.WHITE
+	tm.current_phase = TurnManager.Phase.MAIN_PHASE
+	if not tm.execute_move(Vector2i(4, 2), Vector2i(4, 5)) or evo_pawn.points != 11:
+		print("Evolving piece failed to reach 11 points.")
+		return false
+
+	# Place Black Super Queen (20 pts) at (4, 6) -> capture -> 11 + 20 = 31 >= 25 -> becomes KING!
+	tm.board.set_piece(Vector2i(4, 6), PieceData.new(PieceData.PieceType.SUPER_QUEEN, PieceData.Team.BLACK))
+	tm.current_turn_team = PieceData.Team.WHITE
+	tm.current_phase = TurnManager.Phase.MAIN_PHASE
+	if not tm.execute_move(Vector2i(4, 5), Vector2i(4, 6)):
+		print("Evolving piece failed to capture Super Queen.")
+		return false
+	if evo_pawn.points < 25 or evo_pawn.type != PieceData.PieceType.KING:
+		print("Evolving piece failed to become KING at >= 25 points (pts=%d, type=%s)." % [evo_pawn.points, evo_pawn.get_type_name()])
+		return false
+
+	return true
+
+# 25. Beelzebub Reverse Kill (MEGA_17) & Ghagiel x2 / ÷2 Debuff Multiplier (MEGA_18)
+func test_beelzebub_reverse_kill_and_ghagiel_x2() -> bool:
+	var tm: TurnManager = TurnManager.new()
+	tm.board._init_empty_grid()
+	tm.board.set_piece(Vector2i(0, 0), PieceData.new(PieceData.PieceType.KING, PieceData.Team.WHITE))
+	tm.board.set_piece(Vector2i(7, 7), PieceData.new(PieceData.PieceType.KING, PieceData.Team.BLACK))
+
+	var w_queen: PieceData = PieceData.new(PieceData.PieceType.QUEEN, PieceData.Team.WHITE)
+	var b_rook: PieceData = PieceData.new(PieceData.PieceType.ROOK, PieceData.Team.BLACK)
+	tm.board.set_piece(Vector2i(3, 3), w_queen)
+	tm.board.set_piece(Vector2i(3, 5), b_rook)
+
+	# Black activates MEGA_17 (Beelzebub Reverse Kill) and MEGA_18 (Ghagiel)
+	tm.current_turn_team = PieceData.Team.BLACK
+	tm.current_phase = TurnManager.Phase.MAIN_PHASE
+	var card_rev: CardResource = CardDatabase.get_card("MEGA_17")
+	var card_gha: CardResource = CardDatabase.get_card("MEGA_18")
+	tm.black_engine.hand.append(card_rev)
+	tm.black_engine.hand.append(card_gha)
+	if not tm.play_mega_card(card_rev):
+		print("Failed to play MEGA_17.")
+		return false
+	tm.black_engine.reset_turn_limits()
+	if not tm.play_mega_card(card_gha):
+		print("Failed to play MEGA_18.")
+		return false
+
+	# Test Ghagiel multiplier:
+	# Black -> White debuff: 2 turns * 2.0 = 4 turns
+	var black_to_white: int = tm.mega_manager.apply_debuff_turns(2, PieceData.Team.BLACK, PieceData.Team.WHITE)
+	# White -> Black debuff: 2 turns * 0.5 = 1 turn; 1 turn * 0.5 = min 1 turn
+	var white_to_black_2: int = tm.mega_manager.apply_debuff_turns(2, PieceData.Team.WHITE, PieceData.Team.BLACK)
+	var white_to_black_1: int = tm.mega_manager.apply_debuff_turns(1, PieceData.Team.WHITE, PieceData.Team.BLACK)
+	if black_to_white != 4 or white_to_black_2 != 1 or white_to_black_1 != 1:
+		print("Ghagiel multiplier mismatch: B->W=%d, W->B(2)=%d, W->B(1)=%d" % [black_to_white, white_to_black_2, white_to_black_1])
+		return false
+
+	# Test Beelzebub Reverse Kill: White Queen captures Black Rook at (3, 5)
+	# -> Black Rook revives at (3, 5), White Queen dies to white grave!
+	tm.current_turn_team = PieceData.Team.WHITE
+	tm.current_phase = TurnManager.Phase.MAIN_PHASE
+	if not tm.execute_move(Vector2i(3, 3), Vector2i(3, 5)):
+		print("White Queen capture move failed.")
+		return false
+	if tm.board.get_piece(Vector2i(3, 5)) != b_rook:
+		print("Beelzebub Reverse Kill failed to revive Black Rook at (3, 5).")
+		return false
+	if not tm.board.grave_white.has(w_queen) or tm.board.grave_black.has(b_rook):
+		print("Beelzebub Reverse Kill graveyard state invalid.")
+		return false
+
+	return true
+
+# 26. BossAI Fog of War Turn Execution (no peeking at player hand, passives, or stealthed pieces)
+func test_boss_ai_fog_of_war_turn() -> bool:
+	var tm: TurnManager = TurnManager.new()
+	tm.start_game()
+
+	# Give White a stealthed piece and a hidden passive trap
+	var w_knight: PieceData = tm.board.get_piece(Vector2i(1, 0))
+	w_knight.is_stealth = true
+	w_knight.stealth_turns = 3
+	var p_trap: CardResource = CardDatabase.get_card("PASSIVE_04")
+	tm.white_engine.hand.append(p_trap)
+	tm.place_passive_card(p_trap)
+
+	# Verify Fog of War visibility helper hides stealthed White Knight from Black AI
+	if BossAI.is_piece_visible_to_ai(tm.board, Vector2i(1, 0), w_knight, PieceData.Team.BLACK):
+		print("Fog of War violated: BossAI saw stealthed enemy piece.")
+		return false
+
+	# White makes opening move e2 -> e4 so it becomes Black (Boss) turn
+	if not tm.execute_move(Vector2i(4, 1), Vector2i(4, 3)):
+		print("White opening move failed.")
+		return false
+
+	# Give Boss (Black) a Mega card + Passive card + pending draw
+	tm.black_engine.manual_draw_mode = true
+	tm.black_engine.pending_draws = 1
+	var mega_card: CardResource = CardDatabase.get_card("MEGA_07")
+	var boss_passive: CardResource = CardDatabase.get_card("PASSIVE_03")
+	tm.black_engine.hand.append(mega_card)
+	tm.black_engine.hand.append(boss_passive)
+
+	var ai: BossAI = BossAI.new(1)
+	var report: Dictionary = ai.choose_and_execute_turn(tm, PieceData.Team.BLACK)
+
+	if not bool(report.get("claimed_draw", false)):
+		print("BossAI failed to claim pending draw.")
+		return false
+	if String(report.get("played_mega", "")) != "MEGA_07":
+		print("BossAI failed to prioritize Mega card MEGA_07.")
+		return false
+	if String(report.get("placed_passive", "")) == "":
+		print("BossAI failed to place a Passive card.")
+		return false
+	if not bool(report.get("move_executed", false)):
+		print("BossAI failed to execute a valid chess move.")
+		return false
+	if tm.current_turn_team != PieceData.Team.WHITE:
+		print("Turn did not return to White after BossAI turn.")
+		return false
+
+	return true
+
+# 27. Campaign Checkpoint & Defeat Consolation Gold
+func test_campaign_checkpoint_and_defeat_consolation() -> bool:
+	var cs: CampaignState = CampaignState.reset_instance()
+	cs.current_boss_checkpoint = 4
+	cs.gold = 100
+	cs.active_drink_buff = "DRINK_BLOOD_WINE"
+
+	var defeat_res: Dictionary = cs.record_boss_defeat(4)
+	var consolation: int = int(defeat_res.get("consolation_gold", 0))
+
+	if cs.current_boss_checkpoint != 4:
+		print("Checkpoint was not preserved on defeat at Boss #4: got %d" % cs.current_boss_checkpoint)
+		return false
+	if consolation <= 0 or cs.gold != 100 + consolation:
+		print("Consolation gold invalid: consolation=%d, gold=%d" % [consolation, cs.gold])
+		return false
+	if cs.boss_room_entry_mode != "POST_DEFEAT":
+		print("Expected boss_room_entry_mode == POST_DEFEAT, got %s" % cs.boss_room_entry_mode)
+		return false
+	if cs.return_mode != "DEFEAT_KNOCKBACK":
+		print("Expected return_mode == DEFEAT_KNOCKBACK, got %s" % cs.return_mode)
+		return false
+	if cs.active_drink_buff != "":
+		print("Active drink buff should be cleared after boss defeat.")
+		return false
+	if cs.last_battle_boss_id != 4 or cs.last_reward_gold != consolation:
+		print("Last battle metadata mismatch after defeat.")
+		return false
+
+	return true
+
+# 28. Campaign Shop Unlock & Qliphoth 10 Seals Progression
+func test_campaign_shop_unlock_and_qliphoth_seals() -> bool:
+	var cs: CampaignState = CampaignState.reset_instance()
+
+	# Initially shop is locked and 0 seals lit
+	if cs.is_shop_unlocked():
+		print("Shop should be locked before defeating Boss #1.")
+		return false
+	if cs.buy_drink_buff("DRINK_BLOOD_WINE", 0):
+		print("Should not be able to buy drink while shop is locked.")
+		return false
+	if cs.get_lit_seal_count() != 0 or cs.has_completed_all_seals():
+		print("Initial seal state invalid.")
+		return false
+
+	# Defeat Boss #1 -> unlocks shop, lights seal #1, advances checkpoint to #2
+	var v1: Dictionary = cs.record_boss_victory(1)
+	if not cs.is_shop_unlocked() or not bool(v1.get("shop_just_unlocked", false)):
+		print("Shop failed to unlock after defeating Boss #1.")
+		return false
+	if not cs.is_seal_lit(1) or cs.current_boss_checkpoint != 2:
+		print("Seal #1 or checkpoint #2 mismatch after Boss #1 victory.")
+		return false
+	if cs.boss_room_entry_mode != "POST_VICTORY" or cs.return_mode != "VICTORY_LOOP":
+		print("Victory mode flags invalid.")
+		return false
+
+	# Test shop catalog & buying a drink buff
+	var drinks: Array[Dictionary] = cs.get_shop_drinks_catalog()
+	var divine_slots: Array[Dictionary] = cs.get_divine_cards_slots()
+	if drinks.size() < 3 or divine_slots.size() != 10:
+		print("Shop catalog sizes invalid: drinks=%d, divine_slots=%d" % [drinks.size(), divine_slots.size()])
+		return false
+
+	var drink_cost: int = int(drinks[0].get("cost", 60))
+	var drink_id: String = String(drinks[0].get("id", "DRINK_BLOOD_WINE"))
+	var gold_before: int = cs.gold
+	if not cs.buy_drink_buff(drink_id, drink_cost):
+		print("Failed to buy drink buff after shop unlock.")
+		return false
+	if cs.gold != gold_before - drink_cost or cs.active_drink_buff != drink_id:
+		print("Gold or active_drink_buff mismatch after drink purchase.")
+		return false
+	if cs.buy_drink_buff(drink_id, drink_cost):
+		print("Should not allow buying second drink buff when one is already active.")
+		return false
+
+	# Defeat Bosses 2..10 -> 10/10 seals complete
+	for boss_id in range(2, 11):
+		cs.record_boss_victory(boss_id)
+
+	if cs.get_lit_seal_count() != 10 or not cs.has_completed_all_seals():
+		print("Expected 10/10 Qliphoth seals completed, got %d" % cs.get_lit_seal_count())
+		return false
+
+	return true
+
+# 29. Divine Card Deck Cap Progression (Boss 1-4: 1, Boss 5-7: 2, Boss 8-10: 3)
+func test_divine_card_deck_cap_progression() -> bool:
+	# Verify CardDatabase still has exact 71 cards (no fake Divine cards added)
+	if CardDatabase.get_all_card_ids().size() != 71:
+		print("CardDatabase count changed unexpectedly: %d (expected 71)" % CardDatabase.get_all_card_ids().size())
+		return false
+
+	# Verify CardResource.CardType.DIVINE and is_divine()
+	var test_divine: CardResource = CardResource.new()
+	test_divine.card_type = CardResource.CardType.DIVINE
+	if not test_divine.is_divine():
+		print("CardResource.is_divine() returned false for DIVINE card type.")
+		return false
+
+	var cs: CampaignState = CampaignState.reset_instance()
+
+	# Helper base deck of 27 valid Active/Passive IDs
+	var base_27: Array[String] = []
+	for i in range(1, 28):
+		base_27.append("ACTIVE_%02d" % i)
+
+	# Invalid size (26 cards)
+	var deck_26: Array[String] = base_27.slice(0, 26)
+	if bool(cs.validate_custom_deck(deck_26).get("valid", true)):
+		print("Deck with 26 cards should be invalid.")
+		return false
+
+	# Stage 1: Boss 1..4 -> max 1 Divine card
+	for cp in [1, 2, 3, 4]:
+		cs.reset()
+		cs.current_boss_checkpoint = cp
+		if cs.get_max_divine_cards_allowed() != 1:
+			print("Expected max 1 Divine card at checkpoint %d, got %d" % [cp, cs.get_max_divine_cards_allowed()])
+			return false
+
+	cs.reset()
+	cs.current_boss_checkpoint = 4
+	var deck_1_div: Array[String] = base_27.duplicate()
+	deck_1_div[0] = "DIVINE_01"
+	var deck_2_div: Array[String] = base_27.duplicate()
+	deck_2_div[0] = "DIVINE_01"
+	deck_2_div[1] = "DIVINE_02"
+
+	if not bool(cs.validate_custom_deck(deck_1_div).get("valid", false)):
+		print("1 Divine card should be valid at checkpoint 4.")
+		return false
+	if bool(cs.validate_custom_deck(deck_2_div).get("valid", true)):
+		print("2 Divine cards should be invalid at checkpoint 4.")
+		return false
+
+	# Stage 2: Boss 5..7 -> max 2 Divine cards
+	for cp in [5, 6, 7]:
+		cs.reset()
+		cs.current_boss_checkpoint = cp
+		if cs.get_max_divine_cards_allowed() != 2:
+			print("Expected max 2 Divine cards at checkpoint %d, got %d" % [cp, cs.get_max_divine_cards_allowed()])
+			return false
+
+	cs.reset()
+	cs.current_boss_checkpoint = 5
+	var deck_3_div: Array[String] = base_27.duplicate()
+	deck_3_div[0] = "DIVINE_01"
+	deck_3_div[1] = "DIVINE_02"
+	deck_3_div[2] = "DIVINE_03"
+
+	if not bool(cs.validate_custom_deck(deck_2_div).get("valid", false)):
+		print("2 Divine cards should be valid at checkpoint 5.")
+		return false
+	if bool(cs.validate_custom_deck(deck_3_div).get("valid", true)):
+		print("3 Divine cards should be invalid at checkpoint 5.")
+		return false
+
+	# Stage 3: Boss 8..10 -> max 3 Divine cards
+	for cp in [8, 9, 10]:
+		cs.reset()
+		cs.current_boss_checkpoint = cp
+		if cs.get_max_divine_cards_allowed() != 3:
+			print("Expected max 3 Divine cards at checkpoint %d, got %d" % [cp, cs.get_max_divine_cards_allowed()])
+			return false
+
+	cs.reset()
+	cs.current_boss_checkpoint = 8
+	var deck_4_div: Array[String] = base_27.duplicate()
+	deck_4_div[0] = "DIVINE_01"
+	deck_4_div[1] = "DIVINE_02"
+	deck_4_div[2] = "DIVINE_03"
+	deck_4_div[3] = "DIVINE_04"
+
+	if not cs.set_player_deck(deck_3_div):
+		print("3 Divine cards should be accepted at checkpoint 8.")
+		return false
+	if cs.set_player_deck(deck_4_div):
+		print("4 Divine cards should be rejected at checkpoint 8.")
+		return false
+
+	# build_player_deck_resources should always return 27 non-null CardResource entries
+	var built: Array[CardResource] = cs.build_player_deck_resources()
+	if built.size() != CardEngine.DECK_SIZE:
+		print("build_player_deck_resources returned %d cards, expected %d" % [built.size(), CardEngine.DECK_SIZE])
+		return false
+
+	return true
+
+# 30. Tavern Hub 3D & Boss Room 3D Scenes Load (graceful fallback if Ag3 scenes not created yet)
+func test_tavern_and_boss_room_3d_scenes_load() -> bool:
+	var tavern_path: String = "res://assets/ui/tavern_hub_3d.tscn"
+	var boss_room_path: String = "res://assets/ui/boss_room_3d.tscn"
+
+	if ResourceLoader.exists(tavern_path):
+		var tavern_scene: PackedScene = load(tavern_path) as PackedScene
+		if tavern_scene == null:
+			print("Error: Could not load scene at %s" % tavern_path)
+			return false
+		var tavern_inst: Node = tavern_scene.instantiate()
+		if tavern_inst == null:
+			print("Error: Could not instantiate %s" % tavern_path)
+			return false
+		if tavern_inst.find_child("FPSPlayer", true, false) == null:
+			print("Error: Missing FPSPlayer in %s" % tavern_path)
+			tavern_inst.free()
+			return false
+		tavern_inst.free()
+	else:
+		print("Note: %s not yet created by Ag3; graceful fallback passed." % tavern_path)
+
+	if ResourceLoader.exists(boss_room_path):
+		var boss_scene: PackedScene = load(boss_room_path) as PackedScene
+		if boss_scene == null:
+			print("Error: Could not load scene at %s" % boss_room_path)
+			return false
+		var boss_inst: Node = boss_scene.instantiate()
+		if boss_inst == null:
+			print("Error: Could not instantiate %s" % boss_room_path)
+			return false
+		if boss_inst.find_child("FPSPlayer", true, false) == null:
+			print("Error: Missing FPSPlayer in %s" % boss_room_path)
+			boss_inst.free()
+			return false
+		boss_inst.free()
+	else:
+		print("Note: %s not yet created by Ag3; graceful fallback passed." % boss_room_path)
 
 	return true

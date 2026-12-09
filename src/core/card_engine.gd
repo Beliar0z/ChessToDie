@@ -14,6 +14,8 @@ var discard_pile: Array[CardResource] = []
 var self_move_count: int = 0
 var actives_used_this_turn: int = 0
 var passives_placed_this_turn: int = 0
+var megas_used_this_turn: int = 0
+var active_locked_turns: int = 0
 var manual_draw_mode: bool = false
 var pending_draws: int = 0
 
@@ -25,6 +27,8 @@ func _init(p_team: PieceData.Team = PieceData.Team.WHITE) -> void:
 	self_move_count = 0
 	actives_used_this_turn = 0
 	passives_placed_this_turn = 0
+	megas_used_this_turn = 0
+	active_locked_turns = 0
 	pending_draws = 0
 
 func setup_default_deck() -> void:
@@ -34,6 +38,8 @@ func setup_default_deck() -> void:
 	self_move_count = 0
 	actives_used_this_turn = 0
 	passives_placed_this_turn = 0
+	megas_used_this_turn = 0
+	active_locked_turns = 0
 	pending_draws = 0
 
 	var all_ids: Array = CardDatabase.get_all_card_ids()
@@ -45,7 +51,7 @@ func setup_default_deck() -> void:
 		if card != null:
 			if card.is_active():
 				active_pool.append(card)
-			else:
+			elif card.is_passive():
 				passive_pool.append(card)
 
 	active_pool.shuffle()
@@ -119,6 +125,8 @@ func moves_until_next_draw() -> int:
 func can_play_active(card: CardResource) -> bool:
 	if card == null or not card.is_active():
 		return false
+	if active_locked_turns > 0:
+		return false
 	if actives_used_this_turn >= 1:
 		return false
 	return hand.has(card)
@@ -145,6 +153,22 @@ func take_passive_from_hand(card: CardResource) -> CardResource:
 	passives_placed_this_turn += 1
 	return card
 
+func can_play_mega(card: CardResource) -> bool:
+	if card == null or not card.is_mega():
+		return false
+	if megas_used_this_turn >= 1:
+		return false
+	return hand.has(card)
+
+func play_mega(card: CardResource) -> bool:
+	if not can_play_mega(card):
+		return false
+	hand.erase(card)
+	discard_pile.append(card)
+	megas_used_this_turn += 1
+	return true
+
 func reset_turn_limits() -> void:
 	actives_used_this_turn = 0
 	passives_placed_this_turn = 0
+	megas_used_this_turn = 0

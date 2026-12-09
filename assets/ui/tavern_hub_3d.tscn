@@ -1,0 +1,75 @@
+[gd_scene load_steps=6 format=3 uid="uid://ctd_tavern_hub_3d"]
+
+[ext_resource type="Script" path="res://src/scenes/tavern_hub_3d.gd" id="1_tavern_script"]
+[ext_resource type="Script" path="res://src/scenes/fps_player.gd" id="2_fps_script"]
+
+[sub_resource type="Environment" id="Environment_tavern"]
+background_mode = 1
+background_color = Color(0.04, 0.028, 0.036, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.24, 0.18, 0.13, 1)
+ambient_light_energy = 0.38
+tonemap_mode = 3
+ssao_enabled = true
+ssao_radius = 1.1
+ssao_intensity = 1.6
+glow_enabled = true
+glow_intensity = 0.75
+glow_bloom = 0.16
+fog_enabled = true
+fog_light_color = Color(0.09, 0.06, 0.05, 1)
+fog_density = 0.015
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.022
+volumetric_fog_albedo = Color(0.28, 0.2, 0.14, 1)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.4
+height = 1.75
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_corridor_trigger"]
+size = Vector3(3.6, 3.6, 2.2)
+
+[node name="TavernHub3D" type="Node3D"]
+script = ExtResource("1_tavern_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_tavern")
+
+[node name="TavernGeometry" type="Node3D" parent="."]
+
+[node name="Interactables" type="Node3D" parent="."]
+
+[node name="Corridor" type="Node3D" parent="."]
+
+[node name="CorridorLoadTrigger" type="Area3D" parent="Corridor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -7.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Corridor/CorridorLoadTrigger"]
+shape = SubResource("BoxShape3D_corridor_trigger")
+
+[node name="BossDoorAnchor" type="Node3D" parent="Corridor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -23.0)
+
+[node name="FPSPlayer" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 3.2)
+script = ExtResource("2_fps_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FPSPlayer"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="Head" type="Node3D" parent="FPSPlayer"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+
+[node name="Camera3D" type="Camera3D" parent="FPSPlayer/Head"]
+current = true
+fov = 68.0
+near = 0.05
+far = 160.0
+
+[node name="InteractRay" type="RayCast3D" parent="FPSPlayer/Head"]
+target_position = Vector3(0, 0, -4.2)
+collide_with_areas = true
+
+[node name="HUD" type="CanvasLayer" parent="."]

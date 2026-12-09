@@ -20,6 +20,7 @@ var white_engine: CardEngine
 var black_engine: CardEngine
 var passive_manager: PassiveManager
 var death_ring_system: DeathRingSystem
+var mega_manager: MegaManager
 
 var is_game_over: bool = false
 var winner: int = -1 # -1: none, 0: white, 1: black, 2: draw
@@ -46,6 +47,7 @@ func _init(p_board: BoardState = null) -> void:
 	black_engine = CardEngine.new(PieceData.Team.BLACK)
 	passive_manager = PassiveManager.new()
 	death_ring_system = DeathRingSystem.new()
+	mega_manager = MegaManager.new()
 
 	white_engine.setup_default_deck()
 	black_engine.setup_default_deck()
@@ -64,6 +66,7 @@ func start_game() -> void:
 	forced_king_move_team = -1
 	passive_12_used = false
 	pending_sacrifice_spawns.clear()
+	mega_manager.clear()
 
 	white_engine.draw_initial_hand()
 	black_engine.draw_initial_hand()
@@ -78,6 +81,23 @@ func start_turn() -> void:
 
 	# Process any queued sacrifice spawns if corners opened up
 	_process_pending_sacrifice_spawns()
+
+	# Process MegaManager cyclic effects, bomb timers, aging & poison
+	var mega_events: Array[Dictionary] = mega_manager.on_turn_start(
+		current_turn_team,
+		turn_number,
+		board,
+		passive_manager,
+		white_engine,
+		black_engine
+	)
+	for mev in mega_events:
+		var slain_t: int = int(mev.get("king_slain_team", -1))
+		if slain_t != -1:
+			is_game_over = true
+			winner = int(PieceData.Team.BLACK if slain_t == int(PieceData.Team.WHITE) else PieceData.Team.WHITE)
+			game_over_reason = "KING_SLAIN"
+			return
 
 	# Check and activate holy war if only 2 kings left
 	death_ring_system.check_and_activate_holy_war(board)
@@ -163,6 +183,26 @@ func place_passive_card(card: CardResource) -> bool:
 		passive_manager.evaluate_triggers("passive_placed", {"board": board})
 	return placed
 
+func play_mega_card(card: CardResource, targets: Array = []) -> bool:
+	if current_phase != Phase.MAIN_PHASE:
+		return false
+	var engine: CardEngine = get_current_engine()
+	if not engine.can_play_mega(card):
+		return false
+	if not engine.play_mega(card):
+		return false
+
+	var res: Dictionary = mega_manager.play_mega_card(
+		current_turn_team,
+		card,
+		targets,
+		board,
+		passive_manager,
+		turn_number,
+		get_opponent_engine()
+	)
+	return bool(res.get("success", false))
+
 # Phase 3: Move Phase
 func execute_move(from_pos: Vector2i, to_pos: Vector2i) -> bool:
 	if is_game_over:
@@ -237,6 +277,20 @@ func execute_move(from_pos: Vector2i, to_pos: Vector2i) -> bool:
 	# Process queued sacrifice spawns if a corner was just vacated
 	_process_pending_sacrifice_spawns()
 
+	# Process Mega hooks on move (Beelzebub Reverse Kill, Astaroth Evolution, Golachab Curse, Samael Traps, Adramalech Poison)
+	var mega_move_res: Dictionary = {}
+	var kill_was_reversed: bool = false
+	if not clone_ban_executed:
+		mega_move_res = mega_manager.on_piece_moved(piece, from_pos, to_pos, captured, board, passive_manager)
+		kill_was_reversed = bool(mega_move_res.get("reversed_kill", false))
+		var mega_slain_t: int = int(mega_move_res.get("king_slain_team", -1))
+		if mega_slain_t != -1:
+			is_game_over = true
+			winner = int(PieceData.Team.BLACK if mega_slain_t == int(PieceData.Team.WHITE) else PieceData.Team.WHITE)
+			game_over_reason = "KING_SLAIN"
+			double_move_piece_pos = Vector2i(-1, -1)
+			return true
+
 	# PASSIVE_18 (Hỏa Diễm Tam Điểm): stepping onto a fire diagonal cell deals -1 point
 	if not clone_ban_executed and board.fire_diagonals.has(to_pos):
 		var stepped: PieceData = board.get_piece(to_pos)
@@ -304,6 +358,7 @@ func execute_move(from_pos: Vector2i, to_pos: Vector2i) -> bool:
 
 	# Check detection -> increment check_count & fire king_checked (PASSIVE_08, PASSIVE_11, PASSIVE_14)
 	if MoveValidator.is_in_check(board, opp_team):
+		mega_manager.on_king_checked(opp_team, board)
 		piece.check_count += 1
 		passive_manager.evaluate_triggers("king_checked", {
 			"checked_team": opp_team,
@@ -312,8 +367,8 @@ func execute_move(from_pos: Vector2i, to_pos: Vector2i) -> bool:
 			"board": board
 		})
 
-	# King slain condition (Holy War or PASSIVE_15 counter-kill)
-	if captured != null and captured.type == PieceData.PieceType.KING:
+	# King slain condition (Holy War or PASSIVE_15 counter-kill), skipped if Beelzebub reversed the kill
+	if not kill_was_reversed and captured != null and captured.type == PieceData.PieceType.KING:
 		is_game_over = true
 		winner = int(current_turn_team)
 		game_over_reason = "KING_SLAIN"
@@ -375,8 +430,11 @@ func end_turn() -> void:
 			game_over_reason = burn_res.get("reason", "DEATH_RING_POINTS_DEPLETED")
 			return
 
-	# 4. Notify passive manager of turn end
+	# 4. Notify passive manager of turn end & decrement Active slot lock
 	passive_manager.on_turn_end(current_turn_team)
+	var cur_eng: CardEngine = get_current_engine()
+	if cur_eng.active_locked_turns > 0:
+		cur_eng.active_locked_turns -= 1
 
 	# 5. Check opponent checkmate / stalemate
 	var opp_team: PieceData.Team = get_opponent_team()
@@ -507,6 +565,24 @@ func _process_piece_status_countdowns() -> void:
 				p.shield_turns -= 1
 				if p.shield_turns <= 0:
 					p.has_shield = false
+
+			# Decrement lightning stun (MEGA_08 Zaraq)
+			if p.lightning_stunned_turns > 0:
+				p.lightning_stunned_turns -= 1
+
+			# Decrement temporary clone (MEGA_03 Lilith)
+			if p.temporary_clone_turns > 0:
+				p.temporary_clone_turns -= 1
+				if p.temporary_clone_turns <= 0:
+					board.remove_piece(Vector2i(x, y))
+					continue
+
+			# Decrement mind control (MEGA_01 Naamah)
+			if p.mind_controlled_turns > 0:
+				p.mind_controlled_turns -= 1
+				if p.mind_controlled_turns <= 0 and p.mind_control_original_team >= 0:
+					p.team = p.mind_control_original_team as PieceData.Team
+					p.mind_control_original_team = -1
 
 			# Reset custom move mode at turn end
 			p.custom_move_mode = ""
@@ -700,19 +776,21 @@ func _execute_active_effect(card: CardResource, targets: Array) -> void:
 			var p: PieceData = board.get_piece(target_pos)
 			if p != null and p.team != current_turn_team:
 				p.is_locked = true
-				p.locked_turns = 2
+				p.locked_turns = mega_manager.apply_debuff_turns(2, current_turn_team, p.team)
 		"ACTIVE_23": # LOCK_THREE
 			for pos in targets:
 				if pos is Vector2i:
 					var p: PieceData = board.get_piece(pos)
 					if p != null and p.team != current_turn_team and p.type != PieceData.PieceType.KING:
 						p.is_locked = true
-						p.locked_turns = 1
+						p.locked_turns = mega_manager.apply_debuff_turns(1, current_turn_team, p.team)
 		"ACTIVE_24": # MUTE_PASSIVES
+			var opp_t24: PieceData.Team = get_opponent_team()
+			var mute_dur: int = mega_manager.apply_debuff_turns(2, current_turn_team, opp_t24)
 			if current_turn_team == PieceData.Team.WHITE:
-				passive_manager.black_passives_muted_turns = 2
+				passive_manager.black_passives_muted_turns = mute_dur
 			else:
-				passive_manager.white_passives_muted_turns = 2
+				passive_manager.white_passives_muted_turns = mute_dur
 		"ACTIVE_25": # PAWN_EXPLOSION
 			var p: PieceData = board.get_piece(target_pos)
 			if p != null and (p.type == PieceData.PieceType.PAWN or p.type == PieceData.PieceType.SUPER_PAWN) and p.team == current_turn_team:
@@ -804,7 +882,7 @@ func _execute_active_effect(card: CardResource, targets: Array) -> void:
 			var p: PieceData = board.get_piece(target_pos)
 			if p != null and p.team != current_turn_team:
 				p.is_cursed = true
-				p.curse_turns = p.points
+				p.curse_turns = mega_manager.apply_debuff_turns(p.points, current_turn_team, p.team)
 				p.curse_moved = false
 
 func _process_sacrifice_summon(targets: Array, required_points: int, spawn_type: PieceData.PieceType) -> void:
@@ -1111,7 +1189,7 @@ func execute_passive_trigger(team: PieceData.Team, slot_index: int, targets: Arr
 				var p: PieceData = board.get_piece(to_c)
 				if p != null:
 					p.is_banned = true
-					p.banned_turns = 2
+					p.banned_turns = mega_manager.apply_debuff_turns(2, team, p.team)
 					p.just_applied_ban = (p.team == current_turn_team)
 
 	return {"success": true, "card": card}

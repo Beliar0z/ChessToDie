@@ -16,7 +16,8 @@ enum PieceType {
 	SUPER_ROOK,
 	SUPER_QUEEN,
 	SCARECROW,
-	HEAL_POINT
+	HEAL_POINT,
+	BLACK_CROW
 }
 
 enum Team {
@@ -66,6 +67,23 @@ var double_move_active: bool = false
 var custom_move_mode: String = "" # "LINEAR", "DIAGONAL", "KNIGHT_STEP", "ROOK", "KNIGHT", "BISHOP", "QUEEN"
 var square_color_swap: bool = false
 
+# Mega Card Status Fields (Milestone 2B)
+var mind_controlled_turns: int = 0
+var mind_control_original_team: int = -1
+var bomb_turns: int = 0
+var golachab_curse_turns: int = 0
+var golachab_move_count: int = 0
+var golachab_distance_sum: int = 0
+var is_evolving: bool = false
+var aged_original_type: int = -1
+var aged_turns: int = 0
+var lightning_stunned_turns: int = 0
+var reverse_kill_shield: bool = false
+var permanent_clone: bool = false
+var temporary_clone_turns: int = 0
+var stealth_until_checked: bool = false
+var poison_burn_turns: int = 0
+
 func _init(p_type: PieceType = PieceType.PAWN, p_team: Team = Team.WHITE) -> void:
 	type = p_type
 	team = p_team
@@ -106,13 +124,15 @@ static func get_default_points(p_type: PieceType) -> int:
 			return 11
 		PieceType.SUPER_QUEEN:
 			return 20
+		PieceType.BLACK_CROW:
+			return 4
 		PieceType.SCARECROW, PieceType.HEAL_POINT:
 			return 0
 		_:
 			return 1
 
 func can_attack() -> bool:
-	if is_locked or is_banned or is_stealth or is_immortal:
+	if is_locked or is_banned or is_stealth or is_immortal or lightning_stunned_turns > 0:
 		return false
 	if type == PieceType.SCARECROW or type == PieceType.HEAL_POINT:
 		return false
@@ -124,7 +144,9 @@ func can_be_targeted() -> bool:
 	return true
 
 func can_be_captured() -> bool:
-	if is_locked or is_immortal or is_stealth or is_banned:
+	if is_locked or is_immortal or is_banned:
+		return false
+	if is_stealth and not stealth_until_checked:
 		return false
 	if type == PieceType.SCARECROW:
 		return false # Handled via surround rule
@@ -160,6 +182,21 @@ func clone() -> PieceData:
 	copy.double_move_active = double_move_active
 	copy.custom_move_mode = custom_move_mode
 	copy.square_color_swap = square_color_swap
+	copy.mind_controlled_turns = mind_controlled_turns
+	copy.mind_control_original_team = mind_control_original_team
+	copy.bomb_turns = bomb_turns
+	copy.golachab_curse_turns = golachab_curse_turns
+	copy.golachab_move_count = golachab_move_count
+	copy.golachab_distance_sum = golachab_distance_sum
+	copy.is_evolving = is_evolving
+	copy.aged_original_type = aged_original_type
+	copy.aged_turns = aged_turns
+	copy.lightning_stunned_turns = lightning_stunned_turns
+	copy.reverse_kill_shield = reverse_kill_shield
+	copy.permanent_clone = permanent_clone
+	copy.temporary_clone_turns = temporary_clone_turns
+	copy.stealth_until_checked = stealth_until_checked
+	copy.poison_burn_turns = poison_burn_turns
 	copy.position_history = position_history.duplicate()
 	return copy
 
@@ -178,4 +215,5 @@ func get_type_name() -> String:
 		PieceType.SUPER_QUEEN: return "SUPER_QUEEN"
 		PieceType.SCARECROW: return "SCARECROW"
 		PieceType.HEAL_POINT: return "HEAL_POINT"
+		PieceType.BLACK_CROW: return "BLACK_CROW"
 		_: return "UNKNOWN"

@@ -1,34 +1,42 @@
-# SD FORGE & PILLOW ART SPEC (AG5) — FULL BATCH PRODUCTION (51 LÁ BÀI + MANIFEST)
-**Tham chiếu phong cách:** `design/art_bible.md` & Mẫu Vàng đã duyệt (`frame_active.png`, `frame_passive.png`, `the_sun_back.png`, `the_moon_back.png`)  
-**SD Forge API:** `http://127.0.0.1:7860/sdapi/v1/txt2img` (`DreamshaperPixelart.safetensors`)
+# SD FORGE + PILLOW ART SPEC (AG5) — MILESTONE 2B: KHUNG MEGA, MẶT LƯNG THE ABYSS & 20 TRANH LÁ MEGA
+**SD Forge API:** `http://127.0.0.1:7860/sdapi/v1/txt2img` (Checkpoint: `DreamshaperPixelart.safetensors`)
+**Tham chiếu phong cách:** `design/art_bible.md` v1.1 (Balatro Pixel Art sắc nét, lượng tử hóa 16–20 màu, `NEAREST`).
 
-## 1. Mục tiêu sản xuất hàng loạt
-1. **KHÔNG ghi đè 4 file Mẫu Vàng đã chốt:**
-   - `assets/ui/textures/frame_active.png`
-   - `assets/ui/textures/frame_passive.png`
-   - `assets/sprites/cards/the_sun_back.png`
-   - `assets/sprites/cards/the_moon_back.png`
-2. **Tạo hàng đợi dữ liệu `E:\ChessToDie\tools\art_pipeline\cards_queue.json`:**
-   - Đọc đầy đủ **51 lá bài** từ `E:\ChessToDie\src\core\card_database.gd` (`active_01`..`active_31` và `passive_01`..`passive_20`).
-   - Gán cho từng lá một prompt Dark Fantasy Pixel Art kiểu Balatro cực rõ chủ thể (ăn khớp sát tên và hiệu ứng của từng lá trong `card_database.gd`!).
-     - Các lá **Active (`active_01`..`active_31`)**: ưu tiên điểm nhấn ánh sáng nóng/vàng cam/đỏ ma thuật trên nền tối kịch tính.
-     - Các lá **Passive (`passive_01`..`passive_20`)**: ưu tiên điểm nhấn ánh sáng xanh biển/băng/lam ma thuật trên nền đêm huyền bí.
-3. **Viết & chạy script `E:\ChessToDie\tools\art_pipeline\batch_render_cards.py`:**
-   - Xuất đủ **51 tranh minh họa PNG** vào `E:\ChessToDie\assets\sprites\cards\art\<card_id>.png` (ví dụ: `active_01.png` .. `active_31.png`, `passive_01.png` .. `passive_20.png`).
-   - **Kích thước khớp chính xác cửa sổ tranh của `frame_active.png` / `frame_passive.png`:** kiểm tra đúng kích thước của `assets/sprites/cards/sample_card_art.png` (hiện là `136x104` px — từ lưới gốc `68x52` phóng `2x NEAREST`, hoặc lấy đúng kích thước `sample_card_art.png` để 100% khớp khít!).
-   - **Tối ưu GPU GTX 1650 4GB VRAM:**
-     - Sinh SD Forge `512x384`, `steps = 18`, `cfg_scale = 7.5`, `sampler_name = "DPM++ 2M"`, `batch_size = 1`, seed cố định theo index (reproducible).
-     - Hậu kỳ Pillow: center-crop tỷ lệ `68:52`, downscale về lưới gốc (`68x52`), lượng tử hóa giới hạn **16–18 màu sắc nét** (no blurry dithering), phóng `2x NEAREST` ra `136x104` (RGBA opaque).
-     - **Hỗ trợ resume:** nếu file đích đã tồn tại và > 0 KB thì bỏ qua (trừ khi truyền `--force`), in tiến độ từng lá `[i/51]`.
-4. **Cập nhật `E:\ChessToDie\assets\manifest.json`:**
-   - Giữ lại các entry shader/theme/scene hiện có, đồng thời đăng ký đầy đủ các file PNG mới:
-     - 24 quân cờ `res://assets/sprites/pieces/<name>.png` (`64x64`, `png`)
-     - 2 khung mặt trước `res://assets/ui/textures/frame_active.png`, `res://assets/ui/textures/frame_passive.png` (`148x206`, `png`)
-     - 2 mặt lưng Tarot `res://assets/sprites/cards/the_sun_back.png`, `res://assets/sprites/cards/the_moon_back.png` (`148x206`, `png`)
-     - 51 tranh thẻ bài `res://assets/sprites/cards/art/<card_id>.png` (`136x104`, `png`)
-   - Cập nhật chính xác `total_assets` và `completed_assets`.
+---
 
-## 2. Tiêu chí nghiệm thu
-- Đủ **51/51** file trong `assets/sprites/cards/art/` (`active_01.png`..`active_31.png`, `passive_01.png`..`passive_20.png`), mỗi file > 0 KB, đúng kích thước khớp `sample_card_art.png`.
-- `assets/manifest.json` là JSON hợp lệ, 100% đường dẫn PNG mới đều tồn tại thực tế trên đĩa.
-- Không sửa `src/` hay `design/`.
+## 1. KHUNG MẶT TRƯỚC & MẶT LƯNG LÁ MEGA (`148x206` px — Pillow lưới `74x103` phóng `2x NEAREST`)
+1. `E:\ChessToDie\assets\ui\textures\frame_mega.png`:
+   - Bố cục giống `frame_active.png` / `frame_passive.png` (cửa sổ tranh trong suốt hoàn toàn `alpha = 0` đúng tọa độ `(6, 30, 141, 123)`, dải tiêu đề & khung mô tả nền giấy cổ `#F5EFE6` cho chữ tối `#1A1A1D`).
+   - Bảng màu riêng **MEGA (Obsidian Crimson Gold):** Viền ngoài đen dày `#121014`, dải mây lửa & hoa văn ngăn cách tông Đỏ Huyết `#B91C1C` + Vàng Hoàng Gia `#F59E0B` + Điểm sáng `#FEF3C7`, huy hiệu góc trên-trái hình **Vương Miện / Con Mắt Abyss**.
+2. `E:\ChessToDie\assets\sprites\cards\the_abyss_back.png`:
+   - Mặt lưng Tarot cười quái dị tông Đỏ Huyết / Đen Vực Thẳm / Vàng Kim (`#1A050A`, `#991B1B`, `#F59E0B`, `#FEF3C7`, `#121014`), thanh tên đáy `• THE ABYSS •`, biểu tượng Nhật Thực / Con Mắt Cười bao quanh bởi hào quang gai nhọn & sao 8 cánh.
+
+---
+
+## 2. 20 TRANH LÁ BÀI MEGA (`136x104` px từ lưới `68x52` phóng `2x NEAREST`, 18 màu Balatro)
+Xuất vào `E:\ChessToDie\assets\sprites\cards\art\`:
+- `mega_01.png`: Puppet strings controlling a glowing chess piece, dark purple crimson aura (Naamah)
+- `mega_02.png`: Cursed obsidian chessboard domain with golden chains locking squares (Lãnh địa Nahemoth)
+- `mega_03.png`: Spectral silver mirror reflection of chess knight and rook, moonlit purple mist (Lilith)
+- `mega_04.png`: Swirling tarot vortex shuffling floating chess pieces in space (Lãnh địa Gamaliel)
+- `mega_05.png`: Crimson blood mark draining glowing points from three dark chess pieces (Adramalech)
+- `mega_06.png`: Toxic emerald traps, exploding rune tiles and morphing pawn shadows on board (Lãnh địa Samael)
+- `mega_07.png`: Two menacing black ravens perched on dark chess pieces with lightning eyes (Baal)
+- `mega_08.png`: Electric blue thunderstorm striking cracked chessboard squares (Lãnh địa Zaraq)
+- `mega_09.png`: Cracked hourglass turning a royal rook into a withered pawn (Belphegor)
+- `mega_10.png`: Skeletal hands dragging two chess pieces into a glowing gravestone portal (Lãnh địa Thagirion)
+- `mega_11.png`: Ticking hellfire bomb attached to a chess piece ready to explode (Asmodeus)
+- `mega_12.png`: Fiery cursed runes burning footsteps along a chess path (Lãnh địa Golachab)
+- `mega_13.png`: Mutating chess pawn devouring crowns and evolving into a fiery giant king (Astaroth)
+- `mega_14.png`: Grim reaper scythe executing chess pieces in ascending hierarchy (Lãnh địa Gha)
+- `mega_15.png`: Cloaked invisible chess king fading into shadowy mist (Lucifuge Rofocale)
+- `mega_16.png`: Six dark fog tiles hiding glowing predator eyes peering out (Lãnh địa Satariel)
+- `mega_17.png`: Inverted mirror scale reversing a slain king and a shattered enemy queen (Beelzebub)
+- `mega_18.png`: Twisted demonic hourglass doubling crimson chains and halving blue curses (Lãnh địa Ghagiel)
+- `mega_19.png`: Twin obsidian shadow clone rising from a crowned super queen (Satan & Moloch)
+- `mega_20.png`: Apocalyptic black hole vortex and fiery blast at center of chessboard (Lãnh địa Thaumiel)
+
+---
+
+## 3. CẬP NHẬT `assets/manifest.json`
+- Đăng ký đầy đủ `frame_mega.png`, `the_abyss_back.png`, `mega_01.png`..`mega_20.png`, `black_crow_white.png`, `black_crow_black.png`, và `door_01.glb`..`door_10.glb`.

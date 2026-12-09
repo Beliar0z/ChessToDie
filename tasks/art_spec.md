@@ -1,56 +1,48 @@
-# GODOT UI/VFX INTEGRATION SPEC (AG3) — SPRINT B (PIXEL ART GOLDEN STANDARD)
-**Tham chiếu phong cách:** `design/art_bible.md`  
-**Engine:** Godot 4.7.1 (`E:\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe`)
+# ART & CINEMATIC POLISH SPEC (AG3) — MILESTONE 3A++: AA DARK GOTHIC LIGHTING, 1024P PBR, WALL PAINTINGS & HERO PROPS
+**Tham chiếu chân lý:** `tasks/blender_spec.md`, `tasks/STATE.md`
+**Mục tiêu:** Nâng cấp Quán Rượu & Hành lang & Phòng Boss lên chất lượng **Dark Gothic AA** (giàu chi tiết, ánh sáng tương phản nóng-lạnh Chiaroscuro, 5 bức tranh tường vẽ minh họa cổ thật, lò sưởi cháy bập bùng, thảm nhung trải lối đi, lam gỗ chân tường, không còn mảng trống phẳng!).
 
-## 1. Mục tiêu tích hợp toàn bộ Asset Pixel Art Mẫu Vàng vào Godot
-Thay thế toàn bộ asset SVG cũ (quân cờ, khung thẻ bài, mặt lưng, icon thẻ bài) sang bộ **PNG Pixel Art** vừa sản xuất bởi Ag4 & Ag5, bật **`TEXTURE_FILTER_NEAREST`** trên toàn dự án, và nâng cấp `card_ui.tscn` + `CardInspector` theo đúng `design/art_bible.md`.
+---
 
-## 2. Danh sách thay đổi bắt buộc (Khớp nối 100% tên file)
+## 1. NÂNG CẤP BỘ TEXTURE PBR LÊN `1024x1024` + THÊM THẢM NHUNG HOA VĂN (`tools/art_pipeline/generate_pbr_textures.py`)
+- Nâng độ phân giải toàn bộ 12 file PBR trong `assets/textures/pbr/` từ `512x512` lên **`1024x1024`** sắc nét hơn (tăng độ tương phản khe ván gỗ, độ nổi Normal Map, mảng bóng/nhám tự nhiên trên `roughness` để ánh nến phản chiếu lấp lánh trên mặt gỗ & đá ẩm!).
+- Sinh thêm texture **Thảm nhung Đỏ-Vàng Gothic** (`assets/textures/pbr/tavern_rug_albedo.png` & `tavern_rug_normal.png`, `512x1024` RGBA có viền hoa văn vàng đồng + họa tiết hình học cổ điển & tua rua 2 đầu!).
 
-### A. Cấu hình Godot `Nearest` Filter (`project.godot`)
-- Thêm vào `project.godot`:
-  ```ini
-  [rendering]
-  textures/canvas_textures/default_texture_filter=0
-  ```
-- Đảm bảo mọi `TextureRect` quân cờ, khung bài, tranh bài, mặt lưng bài đặt `texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST`.
+---
 
-### B. Tích hợp 24 Quân Cờ 3D-to-Pixel (`src/scenes/board_view.gd`)
-- Đổi 24 đường dẫn trong `src/scenes/board_view.gd` từ `.svg` sang `.png`:
-  - `res://assets/sprites/pieces/pawn_white.png`, `pawn_black.png`
-  - `knight_white.png`, `knight_black.png`, `bishop_white.png`, `bishop_black.png`
-  - `rook_white.png`, `rook_black.png`, `queen_white.png`, `queen_black.png`
-  - `king_white.png`, `king_black.png`
-  - `super_pawn_white.png`, `super_pawn_black.png`, `super_knight_white.png`, `super_knight_black.png`
-  - `super_bishop_white.png`, `super_bishop_black.png`, `super_rook_white.png`, `super_rook_black.png`
-  - `super_queen_white.png`, `super_queen_black.png`
-  - `scarecrow.png`, `heal_point.png`
-- Đảm bảo `TextureRect` của quân cờ có `texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST` và `stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED`.
+## 2. VẼ 5 BỨC TRANH KHẮC MỰC CỔ CHO TƯỜNG MENU BÊN TRÁI (`tools/art_pipeline/generate_tavern_paintings.py`)
+Tạo 5 bức tranh minh họa khắc gỗ/mực cổ trên nền giấy da (`512x512` RGBA, có đường nét huyền bí & tiêu đề chữ cổ tích hợp hài hòa!) lưu vào `assets/sprites/tavern/`:
+1. `painting_deck.png` — **"BỘ BÀI 27 LÁ"** (bàn tay xòe 3 lá bài Tarot Mặt Trời & Mặt Trăng phát sáng).
+2. `painting_tutorial.png` — **"HƯỚNG DẪN"** (quân Vua cờ vua đặt trên cuộn sách mở + vòng lửa).
+3. `painting_settings.png` — **"CÀI ĐẶT"** (bánh răng đồng hồ cổ & la bàn huyền bí).
+4. `painting_doors.png` — **"10 CÁNH CỬA"** (cánh cổng Gothic mở ra ánh sáng Qliphoth).
+5. `painting_quit.png` — **"THOÁT GAME"** (ngọn nến tắt khói bay & cánh cửa khép).
 
-### C. Tích hợp 51 Tranh Thẻ Bài, 2 Khung Mặt Trước & 2 Mặt Lưng Tarot
-1. `src/core/card_database.gd` (dòng 38):
-   - Đổi `card.icon_path = "res://assets/sprites/cards/art/" + id.to_lower() + ".png"` (51 file `active_01.png`..`active_31.png`, `passive_01.png`..`passive_20.png`).
-2. `src/scenes/card_hand_view.gd` & `src/scenes/game_controller.gd`:
-   - `FRAME_ACTIVE_PATH = "res://assets/ui/textures/frame_active.png"`
-   - `FRAME_PASSIVE_PATH = "res://assets/ui/textures/frame_passive.png"`
-   - `CARD_BACK_ACTIVE_PATH = "res://assets/sprites/cards/the_sun_back.png"`
-   - `CARD_BACK_PASSIVE_PATH = "res://assets/sprites/cards/the_moon_back.png"`
-   - `CARD_BACK_PATH = "res://assets/sprites/cards/the_moon_back.png"` (hoặc chọn `the_sun_back.png` cho bài Active / Deck Active và `the_moon_back.png` cho bài Passive úp ở `passive_slot.tscn`!).
-3. `assets/ui/passive_slot.tscn` & `assets/ui/game_scene.tscn`:
-   - `passive_slot.tscn`: đổi `CardBackTexture` sang `res://assets/sprites/cards/the_moon_back.png` với `texture_filter = 1` (`NEAREST`).
-   - `game_scene.tscn`: đổi texture Deck sang `res://assets/sprites/cards/the_sun_back.png` (hoặc giữ 2 mặt lưng Tarot sắc nét) với `texture_filter = 1` (`NEAREST`).
-4. Thiết kế lại lớp hiển thị trong `assets/ui/card_ui.tscn` (và code bind trong `card_hand_view.gd` / `game_controller.gd`):
-   - **Tầng dưới:** `ArtIcon` (tranh minh họa `136x104` đặt vừa khít vùng cửa sổ tranh trong suốt của khung, `texture_filter = 1` `NEAREST`).
-   - **Tầng giữa:** `CardFrame` (`frame_active.png` / `frame_passive.png`, **`modulate = Color(1, 1, 1, 1)`**, `texture_filter = 1` `NEAREST`, tắt `CardBg` cũ hoặc ẩn đi để lộ viền bo góc đen của khung PNG!).
-   - **Tầng trên:**
-     - `TitleLabel`: đặt gọn trong dải giấy cổ `#F5EFE6` phía trên (tránh đè huy hiệu góc trên-trái và mây góc trên-phải), **chữ màu tối `#1A1A1D`** (`Color(0.102, 0.102, 0.114, 1)`).
-     - `DescLabel` (nếu có trên lá bài): đặt gọn trong khung giấy cổ `#F5EFE6` phía dưới, **chữ màu tối `#1A1A1D`**.
-     - Ẩn `TypeBadge` & `Divider` cũ vì khung PNG đã có sẵn huy hiệu loại bài và dải mây/lửa ngăn cách siêu đẹp!
-5. **`CardInspector` (Soi bài cỡ lớn khi hover):**
-   - Đảm bảo khi hover bất kỳ lá bài nào trên tay hoặc trên bàn (đã mở), khung `CardInspector` cỡ lớn hiển thị sắc nét (`NEAREST`) tranh bài + khung bài + tên bài + mô tả đầy đủ bằng chữ tối `#1A1A1D` trên nền giấy cổ `#F5EFE6` để chống đau mắt.
+Lắp thẳng 5 bức tranh này lên mặt giấy da bên trong 5 `painting_frame.glb` trên tường trái Quán Rượu (giữ thêm bảng tên đồng nhỏ phía dưới khung cho dễ đọc cực sang!).
 
-## 3. Tiêu chí nghiệm thu (Bắt buộc)
-- Chạy headless test Godot 4.7.1:
-  `& "E:\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe" --headless --path E:\ChessToDie -s res://src/core/test_runner.gd`
-- Đạt **20/20 PASS**, 0 lỗi biên dịch/parse, 0 lỗi thiếu resource!
-- Chụp ảnh preview giao diện mới (nếu có script chụp `tasks/ui_preview.png`) để kiểm chứng trực quan.
+---
+
+## 3. LẮP 4 HERO PROPS MỚI + ÁNH SÁNG ĐIỆN ẢNH CHIAROSCURO VÀO `tavern_hub_3d` & `boss_room_3d`
+1. **Trong [tavern_hub_3d.gd](file:///E:/ChessToDie/src/scenes/tavern_hub_3d.gd) & [tavern_hub_3d.tscn](file:///E:/ChessToDie/assets/ui/tavern_hub_3d.tscn):**
+   - **Tường Nam (`z = +5.9`, sau lưng người chơi):** Lắp **`stone_fireplace.glb`** chính giữa (`Vector3(0.0, 0.0, 5.95)`) kèm đèn lửa cam-đỏ lập lòe (`OmniLight3D` bật `shadow_enabled = true`) + **`GPUParticles3D` tàn lửa nhỏ bay lên trong ống khói**!
+   - **Các góc quán:** Đặt 2 **`oak_barrel_cluster.glb`** (góc Tây-Nam `(-4.8, 0, 4.9)` & góc Tây-Bắc `(-4.7, 0, -4.9)`), và 2 **`gothic_bookshelf.glb`** áp tường Nam hai bên lò sưởi (`(-3.4, 0, 5.85)` và `(+3.4, 0, 5.85)`).
+   - **Chân tường lam gỗ (`wainscot_panel.glb`):** Chạy dọc tường trái, tường phải, tường Bắc (2 bên cửa hành lang) và tường Nam (2 bên lò sưởi) để chân tường có phào chỉ 3D thật, xóa sạch cảm giác hộp!
+   - **Thảm nhung Gothic (`tavern_rug_albedo.png` + `tavern_rug_normal.png`):** Trải 1 tấm thảm lớn (`2.6m x 8.4m`) ngay trục giữa Quán Rượu (`y = 0.012`, `z = -1.2`) dẫn ánh mắt thẳng từ khu trung tâm tới Cửa Hành Lang Qliphoth!
+   - **Ánh sáng Chiaroscuro điện ảnh:**
+     - Hạ nhẹ `ambient_light_energy` xuống `0.38` (tạo vùng tối sâu sang trọng thay vì xám đều!).
+     - Thêm **SpotLight3D chiếu rọi có chủ đích**:
+       - Đèn rọi vàng ấm chiếu thẳng xuống **Bàn đấu tập** (`(-2.5, 3.8, 0.6)`).
+       - Đèn rọi ấm chiếu thẳng vào **Quầy Bar & Lá bài Cây Qliphoth** (`(2.6, 3.6, -1.2)`).
+       - Đèn hắt tranh nhẹ chiếu dọc 5 bức tranh tường trái.
+       - Ánh sáng **lạnh/tím-đỏ tương phản** rọi hắt ngược ra từ cuối **Hành lang Loading** (tạo chiều sâu Nóng Quán Rượu ↔ Lạnh Vực Thẳm Qliphoth!).
+   - **Hậu kỳ nhẹ nhàng (Cinematic Vignette):** Thêm 1 `ColorRect` full-screen (`mouse_filter = IGNORE`) phủ shader vignette cực dịu (`assets/shaders/cinematic_vignette.gdshader`, tối nhẹ 4 góc màn hình ~28%) tăng hẳn chất lượng hình ảnh điện ảnh!
+2. **Trong [boss_room_3d.gd](file:///E:/ChessToDie/src/scenes/boss_room_3d.gd) & [boss_room_3d.tscn](file:///E:/ChessToDie/assets/ui/boss_room_3d.tscn):**
+   - Tự động sử dụng bản `boss_throne_table.glb` nâng cấp mới của Ag4!
+   - Hạ nhẹ `ambient_light_energy` xuống `0.28`, thêm **SpotLight3D đỉnh đầu** (`shadow_enabled = true`) rọi thẳng xuống Bàn đấu & Ngai Boss tạo kịch tính điện ảnh!
+   - Thêm **`GPUParticles3D` làn sương/tro đen bay nhẹ quanh Ngai Boss** + dùng chung shader `cinematic_vignette.gdshader`.
+3. **Kiểm thử bắt buộc:**
+   - `Godot --headless --import --path E:\ChessToDie` (0 lỗi)
+   - `Godot --headless --path E:\ChessToDie --quit-after 3 res://assets/ui/tavern_hub_3d.tscn` (0 SCRIPT ERROR)
+   - `Godot --headless --path E:\ChessToDie --quit-after 3 res://assets/ui/boss_room_3d.tscn` (0 SCRIPT ERROR)
+   - `Godot --headless --path E:\ChessToDie -s res://src/core/test_runner.gd` (**30/30 PASS**)
+   - TUYỆT ĐỐI giữ nguyên không có cột giữa tường trái (`z = 0.0`) và không dùng ternary gán `Array[T]` từ literal!

@@ -1,0 +1,27 @@
+Bạn là Ag3 (Godot 3D / Tech Artist / UI / VFX) tại E:\ChessToDie.
+
+NHIỆM VỤ (MILESTONE 3A++ — NÂNG TẦM ĐỒ HỌA DARK GOTHIC AA: 1024P PBR, 5 TRANH KHẮC CỔ, LÒ SƯỞI, THẢM NHUNG, CHIAROSCURO SPOTLIGHTS & VIGNETTE):
+Đọc kỹ:
+1. E:\ChessToDie\tasks\art_spec.md
+2. E:\ChessToDie\tasks\blender_spec.md (khớp 100% đường dẫn & kích thước 4 Hero Props mới + 2 model nâng cấp trong `assets/models/tavern/`)
+
+THỰC HIỆN ĐẦY ĐỦ THEO `tasks/art_spec.md`:
+1. Cập nhật & chạy `tools/art_pipeline/generate_pbr_textures.py`:
+   - Nâng cấp toàn bộ 12 texture PBR trong `assets/textures/pbr/` lên **`1024x1024`** sắc nét hơn (tăng độ sâu Normal Map & tương phản Roughness).
+   - Sinh thêm **Thảm nhung Gothic** `assets/textures/pbr/tavern_rug_albedo.png` & `tavern_rug_normal.png` (`512x1024` đỏ rượu viền vàng đồng có họa tiết cổ & tua rua).
+2. Viết & chạy `tools/art_pipeline/generate_tavern_paintings.py` vẽ 5 bức tranh khắc mực cổ (`512x512` RGBA) vào `assets/sprites/tavern/`:
+   - `painting_deck.png`, `painting_tutorial.png`, `painting_settings.png`, `painting_doors.png`, `painting_quit.png`.
+3. Tạo shader hậu kỳ `assets/shaders/cinematic_vignette.gdshader` (vignette mượt nhẹ 4 góc ~28%, không làm tối giữa màn hình).
+4. Nâng cấp [tavern_hub_3d.tscn](file:///E:/ChessToDie/assets/ui/tavern_hub_3d.tscn) & [tavern_hub_3d.gd](file:///E:/ChessToDie/src/scenes/tavern_hub_3d.gd):
+   - Lắp `stone_fireplace.glb` (tường Nam `z = +5.95`) kèm đèn lửa shadow lập lòe + `GPUParticles3D` tàn lửa bay lên, 2 `oak_barrel_cluster.glb`, 2 `gothic_bookshelf.glb`, dãy lam gỗ chân tường `wainscot_panel.glb` chạy dọc 4 mặt tường (chừa cửa hành lang & lò sưởi), và tấm Thảm nhung đỏ-vàng trải giữa quán hướng tới hành lang!
+   - Dán 5 bức tranh `painting_*.png` lên mặt trong 5 `painting_frame.glb` tường trái (giữ bảng tên đồng nhỏ bên dưới khung).
+   - Nâng cấp ánh sáng Chiaroscuro: hạ `ambient_light_energy` xuống `0.38`, thêm các `SpotLight3D` chiếu rọi bàn tập, quầy bar + lá bài Qliphoth, hắt 5 bức tranh tường trái, và luồng sáng lạnh/đỏ tương phản từ cuối hành lang Qliphoth + lớp `cinematic_vignette.gdshader`.
+5. Nâng cấp [boss_room_3d.tscn](file:///E:/ChessToDie/assets/ui/boss_room_3d.tscn) & [boss_room_3d.gd](file:///E:/ChessToDie/src/scenes/boss_room_3d.gd):
+   - Hạ `ambient_light_energy` xuống `0.28`, thêm `SpotLight3D` đỉnh đầu (`shadow_enabled = true`) rọi bàn đấu & Ngai Boss, thêm `GPUParticles3D` tro/khói đen bay nhẹ quanh Ngai Boss + `cinematic_vignette.gdshader`.
+6. Kiểm thử bắt buộc:
+   - `Godot --headless --import --path E:\ChessToDie` (0 lỗi)
+   - `Godot --headless --path E:\ChessToDie --quit-after 3 res://assets/ui/tavern_hub_3d.tscn` (0 SCRIPT ERROR)
+   - `Godot --headless --path E:\ChessToDie --quit-after 3 res://assets/ui/boss_room_3d.tscn` (0 SCRIPT ERROR)
+   - `Godot --headless --path E:\ChessToDie -s res://src/core/test_runner.gd` (**30/30 PASS**)
+
+RÀNG BUỘC: KHÔNG sửa `design/`, `src/core/`, hay `game_controller.gd`. Giữ nguyên bỏ cột giữa tường trái (`z = 0.0`) và không dùng ternary gán `Array[T]`.

@@ -27,8 +27,21 @@ var deck_glow_border: ReferenceRect
 
 var player_active_slot: Control
 var opponent_active_slot: Control
+var player_mega_slot: Control
+var opponent_mega_slot: Control
 var player_passive_row: Control
 var opponent_passive_row: Control
+var boss_doors_button: Button
+var tavern_button: Button
+var _campaign_result_overlay: PanelContainer = null
+var _campaign_result_recorded: bool = false
+
+var boss_mode: bool = false
+var active_boss_id: int = 0
+var active_boss_profile: Dictionary = {}
+var _boss_ai_scheduled: bool = false
+var _local_white_mega_card: CardResource = null
+var _local_black_mega_card: CardResource = null
 
 var opponent_hand_container: Control
 var opponent_hand_label: Label
@@ -54,10 +67,16 @@ var current_step_valid_cells: Array[Vector2i] = []
 const CARD_UI_SCENE_PATH: String = "res://assets/ui/card_ui.tscn"
 const FRAME_ACTIVE_PATH: String = "res://assets/ui/textures/frame_active.png"
 const FRAME_PASSIVE_PATH: String = "res://assets/ui/textures/frame_passive.png"
+const FRAME_MEGA_PATH: String = "res://assets/ui/textures/frame_mega.png"
 const CARD_BACK_ACTIVE_PATH: String = "res://assets/sprites/cards/the_sun_back.png"
 const CARD_BACK_PASSIVE_PATH: String = "res://assets/sprites/cards/the_moon_back.png"
+const CARD_BACK_MEGA_PATH: String = "res://assets/sprites/cards/the_abyss_back.png"
 const CARD_BACK_PATH: String = "res://assets/sprites/cards/the_moon_back.png"
 const DECK_PILE_PATH: String = "res://assets/sprites/cards/the_sun_back.png"
+const DOOR_SELECT_SCENE_PATH: String = "res://assets/ui/door_select_3d.tscn"
+const TAVERN_SCENE_PATH: String = "res://assets/ui/tavern_hub_3d.tscn"
+const BOSS_ROOM_SCENE_PATH: String = "res://assets/ui/boss_room_3d.tscn"
+const CAMPAIGN_STATE_SCRIPT_PATH: String = "res://src/core/campaign_state.gd"
 
 const SHADER_DEATH_RING: String = "res://assets/shaders/death_ring.gdshader"
 const SHADER_RIVER_BARRIER: String = "res://assets/shaders/river_barrier.gdshader"
@@ -69,6 +88,9 @@ const SHADER_PASSIVE_PULSE: String = "res://assets/shaders/passive_pulse.gdshade
 func _ready() -> void:
 	custom_minimum_size = Vector2(1920.0, 1080.0)
 	setup_game()
+	var selected_boss_id: int = int(Engine.get_meta("selected_boss_id", 0))
+	if selected_boss_id >= 1 and selected_boss_id <= 10:
+		start_boss_battle(selected_boss_id)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -80,6 +102,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func setup_game() -> void:
 	if turn_manager == null:
 		turn_manager = TurnManager.new()
+		if DisplayServer.get_name() != "headless":
+			var cs: Variant = _get_campaign_state()
+			if cs != null and bool(cs.get("is_practice_mode")) and cs.has_method("build_player_deck_resources"):
+				var deck_res: Variant = cs.call("build_player_deck_resources")
+				if typeof(deck_res) == TYPE_ARRAY and (deck_res as Array).size() == CardEngine.DECK_SIZE:
+					var typed_deck: Array[CardResource] = []
+					for c in (deck_res as Array):
+						if c is CardResource:
+							typed_deck.append(c as CardResource)
+					if typed_deck.size() == CardEngine.DECK_SIZE:
+						turn_manager.white_engine.set_custom_deck(typed_deck)
 		turn_manager.start_game()
 
 	# Bật chế độ người chơi tự bấm rút bài từ Deck
@@ -144,12 +177,15 @@ func _ensure_ui_structure() -> void:
 	opponent_score_label = find_child("OpponentScoreLabel", true, false) as Label
 	opponent_passive_row = find_child("OpponentPassiveRow", true, false) as Control
 	opponent_active_slot = find_child("OpponentActiveSlot", true, false) as Control
+	opponent_mega_slot = find_child("OpponentMegaSlot", true, false) as Control
 
 	turn_phase_label = find_child("TurnPhaseLabel", true, false) as Label
 	message_banner = find_child("MessageBanner", true, false) as Label
 	end_turn_button = find_child("EndTurnButton", true, false) as Button
+	boss_doors_button = find_child("BossDoorsButton", true, false) as Button
 
 	player_active_slot = find_child("PlayerActiveSlot", true, false) as Control
+	player_mega_slot = find_child("PlayerMegaSlot", true, false) as Control
 	player_passive_row = find_child("PlayerPassiveRow", true, false) as Control
 	player_score_label = find_child("PlayerScoreLabel", true, false) as Label
 
@@ -158,9 +194,12 @@ func _ensure_ui_structure() -> void:
 	_ensure_grave_picker()
 	_ensure_lan_bridge()
 	_ensure_opponent_hand_ui()
+	_ensure_tavern_button()
 
 	_bind_active_slot(player_active_slot, true)
 	_bind_active_slot(opponent_active_slot, false)
+	_bind_mega_slot(player_mega_slot, true)
+	_bind_mega_slot(opponent_mega_slot, false)
 	_bind_passive_row(player_passive_row, true)
 	_bind_passive_row(opponent_passive_row, false)
 
@@ -204,7 +243,11 @@ func _get_opponent_viewer_team() -> PieceData.Team:
 	return PieceData.Team.BLACK if _get_viewer_team() == PieceData.Team.WHITE else PieceData.Team.WHITE
 
 func _is_local_turn() -> bool:
-	if not lan_mode or turn_manager == null:
+	if turn_manager == null:
+		return true
+	if boss_mode:
+		return turn_manager.current_turn_team == PieceData.Team.WHITE
+	if not lan_mode:
 		return true
 	return turn_manager.current_turn_team == local_team
 
@@ -264,6 +307,27 @@ func _bind_active_slot(slot: Control, is_player_side: bool) -> void:
 		catcher.controller = self
 		slot.add_child(catcher)
 
+func _bind_mega_slot(slot: Control, is_player_side: bool) -> void:
+	if slot == null:
+		return
+	var catcher: SlotDropCatcher = slot.get_node_or_null("DropCatcher") as SlotDropCatcher
+	if catcher == null:
+		catcher = SlotDropCatcher.new()
+		catcher.name = "DropCatcher"
+		catcher.set_anchors_preset(PRESET_FULL_RECT)
+		catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+		catcher.slot_type = "mega"
+		catcher.is_player_side = is_player_side
+		catcher.controller = self
+		slot.add_child(catcher)
+	if not catcher.get_meta("hover_connected", false):
+		catcher.set_meta("hover_connected", true)
+		catcher.mouse_entered.connect(func():
+			var t: PieceData.Team = _get_viewer_team() if is_player_side else _get_opponent_viewer_team()
+			_on_mega_slot_hovered(t, slot)
+		)
+		catcher.mouse_exited.connect(_on_passive_slot_unhovered)
+
 func _bind_passive_row(row: Control, is_player_side: bool) -> void:
 	if row == null:
 		return
@@ -322,6 +386,52 @@ func _connect_signals() -> void:
 	if deck_slot != null and deck_slot is Button and not (deck_slot as Button).pressed.is_connected(_on_deck_slot_clicked):
 		(deck_slot as Button).pressed.connect(_on_deck_slot_clicked)
 
+	if boss_doors_button != null and not boss_doors_button.pressed.is_connected(_on_boss_doors_button_pressed):
+		boss_doors_button.pressed.connect(_on_boss_doors_button_pressed)
+
+func _on_boss_doors_button_pressed() -> void:
+	if get_tree() != null and ResourceLoader.exists(DOOR_SELECT_SCENE_PATH):
+		get_tree().change_scene_to_file(DOOR_SELECT_SCENE_PATH)
+
+func _get_campaign_state() -> Variant:
+	if ResourceLoader.exists(CAMPAIGN_STATE_SCRIPT_PATH):
+		var sc: Script = load(CAMPAIGN_STATE_SCRIPT_PATH) as Script
+		if sc != null and sc.has_method("get_instance"):
+			return sc.call("get_instance")
+	return null
+
+func _ensure_tavern_button() -> void:
+	if tavern_button == null:
+		tavern_button = find_child("TavernButton", true, false) as Button
+	if tavern_button == null:
+		var boss_banner: Control = find_child("BossBanner", true, false) as Control
+		if boss_banner != null and boss_banner.offset_right > 1152.0:
+			boss_banner.offset_right = 1152.0
+		tavern_button = Button.new()
+		tavern_button.name = "TavernButton"
+		tavern_button.z_index = 155
+		tavern_button.offset_left = 1158.0
+		tavern_button.offset_top = 6.0
+		tavern_button.offset_right = 1264.0
+		tavern_button.offset_bottom = 40.0
+		tavern_button.add_theme_font_size_override("font_size", 12)
+		tavern_button.add_theme_color_override("font_color", Color("#FEF3C7"))
+		var cs: Variant = _get_campaign_state()
+		var is_prac: bool = (cs != null and bool(cs.get("is_practice_mode")))
+		tavern_button.text = "VỀ QUÁN RƯỢU" if is_prac else "QUÁN RƯỢU"
+		add_child(tavern_button)
+	if not tavern_button.pressed.is_connected(_on_tavern_button_pressed):
+		tavern_button.pressed.connect(_on_tavern_button_pressed)
+
+func _on_tavern_button_pressed() -> void:
+	var cs: Variant = _get_campaign_state()
+	if cs != null:
+		cs.set("is_practice_mode", false)
+		cs.set("return_mode", "FRESH")
+	Engine.set_meta("selected_boss_id", 0)
+	if get_tree() != null and ResourceLoader.exists(TAVERN_SCENE_PATH):
+		get_tree().change_scene_to_file(TAVERN_SCENE_PATH)
+
 # -------------------------------------------------------------
 # Interactions & Targeting
 # -------------------------------------------------------------
@@ -360,6 +470,10 @@ func _on_tile_clicked(pos: Vector2i) -> void:
 		_process_targeting_tile_click(pos)
 		return
 
+	if selected_card != null and CardHandView.is_card_mega(selected_card):
+		handle_mega_slot_action(turn_manager.current_turn_team, selected_card, pos)
+		return
+
 	if selected_card != null and selected_card.is_active():
 		_try_cast_active_card(selected_card, pos)
 		return
@@ -372,7 +486,12 @@ func _on_card_dropped_on_tile(card: CardResource, pos: Vector2i) -> void:
 	if not _is_local_turn():
 		show_message("ĐANG CHỜ ĐỐI THỦ ĐI...")
 		return
-	if card == null or not card.is_active():
+	if card == null:
+		return
+	if CardHandView.is_card_mega(card):
+		handle_mega_slot_action(turn_manager.current_turn_team, card, pos)
+		return
+	if not card.is_active():
 		show_message("LÁ PASSIVE PHẢI THẢ VÀO 4 Ô TRAP SLOT BÊN PHẢI!")
 		return
 	_try_cast_active_card(card, pos)
@@ -414,7 +533,9 @@ func _check_reaction_window() -> void:
 
 func _on_card_selected(card: CardResource) -> void:
 	selected_card = card
-	if card.is_active():
+	if CardHandView.is_card_mega(card):
+		show_message("ĐANG CHỌN MEGA [%s]: Kéo thả hoặc bấm vào MEGA SLOT (không tốn lượt Active)!" % card.title)
+	elif card.is_active():
 		show_message("ĐANG CHỌN [%s]: Kéo thả vào ACTIVE SLOT hoặc chọn mục tiêu!" % card.title)
 	else:
 		show_message("ĐANG CHỌN [%s]: Kéo thả hoặc bấm vào 1 trong 4 ô PASSIVE SLOT để úp!" % card.title)
@@ -444,6 +565,74 @@ func handle_active_slot_action(team: PieceData.Team, dropped_card: CardResource 
 
 	var sel_cell: Vector2i = board_view.selected_cell if board_view != null else Vector2i(-1, -1)
 	start_targeting(card_to_use, false, -1, sel_cell)
+
+func handle_mega_slot_action(team: PieceData.Team, dropped_card: CardResource = null, initial_target: Vector2i = Vector2i(-1, -1)) -> void:
+	if not _is_local_turn():
+		show_message("ĐANG CHỜ ĐỐI THỦ ĐI...")
+		return
+	if team != turn_manager.current_turn_team:
+		show_message("CHỈ ĐƯỢC DÙNG Ô MEGA CỦA PHE MÌNH!")
+		return
+	var card_to_use: CardResource = dropped_card if dropped_card != null else selected_card
+	if card_to_use == null or not CardHandView.is_card_mega(card_to_use):
+		show_message("HÃY CHỌN HOẶC KÉO 1 LÁ BÀI [MEGA] VÀO ĐÂY!")
+		return
+
+	var targets: Array = []
+	if initial_target != Vector2i(-1, -1):
+		targets.append(initial_target)
+	elif board_view != null and board_view.selected_cell != Vector2i(-1, -1):
+		targets.append(board_view.selected_cell)
+
+	var ok: bool = false
+	if turn_manager.has_method("play_mega_card"):
+		var res: Variant = turn_manager.call("play_mega_card", card_to_use, targets)
+		if typeof(res) == TYPE_BOOL:
+			ok = bool(res)
+		elif typeof(res) == TYPE_DICTIONARY:
+			ok = bool((res as Dictionary).get("success", true))
+		else:
+			ok = true
+	else:
+		# Safe fallback while Ag2 updates TurnManager
+		var engine: CardEngine = turn_manager.get_current_engine()
+		if engine != null and engine.hand.has(card_to_use):
+			engine.hand.erase(card_to_use)
+		ok = true
+
+	if ok:
+		if team == PieceData.Team.WHITE:
+			_local_white_mega_card = card_to_use
+		else:
+			_local_black_mega_card = card_to_use
+		_play_vfx_for_card_cast(card_to_use, team, targets, Vector2.ZERO, false)
+		_cancel_card_selection(false)
+		_update_all_ui()
+		show_message("KÍCH HOẠT MEGA DOMAIN: %s!" % card_to_use.title)
+	else:
+		show_message("KHÔNG THỂ KÍCH HOẠT LÁ MEGA: %s!" % card_to_use.title)
+
+func _get_mega_card_for_team(team: PieceData.Team) -> CardResource:
+	if turn_manager != null:
+		var mm: Variant = turn_manager.get("mega_manager")
+		if mm != null:
+			var slot_key: String = "white_mega_slot" if team == PieceData.Team.WHITE else "black_mega_slot"
+			var slot_val: Variant = mm.get(slot_key)
+			if typeof(slot_val) == TYPE_DICTIONARY:
+				var c: CardResource = (slot_val as Dictionary).get("card", null) as CardResource
+				if c != null:
+					return c
+			elif slot_val is CardResource:
+				return slot_val as CardResource
+	return _local_white_mega_card if team == PieceData.Team.WHITE else _local_black_mega_card
+
+func _on_mega_slot_hovered(team: PieceData.Team, slot_node: Control) -> void:
+	if slot_node == null:
+		return
+	var mega_card: CardResource = _get_mega_card_for_team(team)
+	if mega_card != null:
+		_ensure_card_inspector()
+		card_inspector.show_card(mega_card, slot_node.get_global_rect())
 
 func handle_passive_slot_action(team: PieceData.Team, slot_index: int, dropped_card: CardResource = null) -> void:
 	var slots: Array[Dictionary] = turn_manager.passive_manager.get_slots(team)
@@ -1043,15 +1232,19 @@ func _update_all_ui() -> void:
 	_update_deck_display()
 	_update_opponent_hand_display()
 	_update_passive_slots_display()
+	_update_mega_slots_display()
 	_update_shaders()
 	_check_and_display_event_banners()
 
 	if card_hand_view != null:
-		var hand_team: PieceData.Team = _get_viewer_team() if lan_mode else turn_manager.current_turn_team
+		var hand_team: PieceData.Team = PieceData.Team.WHITE if boss_mode else (_get_viewer_team() if lan_mode else turn_manager.current_turn_team)
 		card_hand_view.setup(turn_manager, hand_team)
 
 	if board_view != null and not is_targeting_card:
 		board_view.update_board_visuals()
+
+	if boss_mode and not turn_manager.is_game_over and turn_manager.current_turn_team == PieceData.Team.BLACK and not _boss_ai_scheduled:
+		_schedule_boss_ai_turn()
 
 func _update_hud_labels() -> void:
 	if turn_phase_label != null:
@@ -1067,7 +1260,10 @@ func _update_hud_labels() -> void:
 			player_score_label.text = "ĐEN (BẠN): %d ĐIỂM" % int(turn_manager.board.black_points_captured)
 
 	if opponent_score_label != null:
-		if viewer == PieceData.Team.WHITE:
+		if boss_mode and not active_boss_profile.is_empty():
+			var b_name: String = String(active_boss_profile.get("name", "BOSS"))
+			opponent_score_label.text = "BOSS #%d %s: %d ĐIỂM" % [active_boss_id, b_name.to_upper(), int(turn_manager.board.black_points_captured)]
+		elif viewer == PieceData.Team.WHITE:
 			opponent_score_label.text = "ĐEN: %d ĐIỂM" % int(turn_manager.board.black_points_captured)
 		else:
 			opponent_score_label.text = "TRẮNG (ĐỐI THỦ): %d ĐIỂM" % int(turn_manager.board.white_points_captured)
@@ -1153,7 +1349,7 @@ func _update_opponent_hand_display() -> void:
 		card_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		card_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 
-		var back_path: String = CARD_BACK_ACTIVE_PATH if opp_cards[i].is_active() else CARD_BACK_PASSIVE_PATH
+		var back_path: String = CARD_BACK_MEGA_PATH if CardHandView.is_card_mega(opp_cards[i]) else (CARD_BACK_ACTIVE_PATH if opp_cards[i].is_active() else CARD_BACK_PASSIVE_PATH)
 		if ResourceLoader.exists(back_path):
 			card_rect.texture = load(back_path) as Texture2D
 		elif ResourceLoader.exists(CARD_BACK_PATH):
@@ -1181,6 +1377,39 @@ func _update_passive_slots_display() -> void:
 	var opp: PieceData.Team = _get_opponent_viewer_team()
 	_update_team_passive_row(player_passive_row, viewer, true)
 	_update_team_passive_row(opponent_passive_row, opp, false)
+
+func _update_mega_slots_display() -> void:
+	var viewer: PieceData.Team = _get_viewer_team()
+	var opp: PieceData.Team = _get_opponent_viewer_team()
+	_update_single_mega_slot(player_mega_slot, _get_mega_card_for_team(viewer))
+	_update_single_mega_slot(opponent_mega_slot, _get_mega_card_for_team(opp))
+
+func _update_single_mega_slot(slot_node: Control, mega_card: CardResource) -> void:
+	if slot_node == null:
+		return
+	var container: Control = _ensure_card_container_on_slot(slot_node)
+	var slot_lbl: Label = slot_node.find_child("SlotLabel", true, false) as Label
+	var glow_border: ReferenceRect = _ensure_glow_border_on_slot(slot_node)
+	var status_tag: Label = slot_node.find_child("StatusTag", true, false) as Label
+
+	if mega_card != null:
+		_render_card_into_container(container, mega_card)
+		if slot_lbl != null:
+			slot_lbl.visible = false
+		if status_tag != null:
+			status_tag.text = "VĨNH VIỄN"
+			status_tag.visible = true
+		if glow_border != null:
+			glow_border.border_color = Color("#F59E0B")
+			_set_passive_glow_pulse(slot_node, glow_border, true)
+	else:
+		_clear_container(container)
+		if slot_lbl != null:
+			slot_lbl.visible = true
+		if status_tag != null:
+			status_tag.visible = false
+		if glow_border != null:
+			_set_passive_glow_pulse(slot_node, glow_border, false)
 
 func _update_team_passive_row(row: Control, team: PieceData.Team, face_up: bool = true) -> void:
 	if row == null or turn_manager == null:
@@ -1404,6 +1633,8 @@ func _check_and_display_event_banners() -> void:
 	if turn_manager.is_game_over:
 		var win_team: String = "TRẮNG THẮNG!" if turn_manager.winner == 0 else ("ĐEN THẮNG!" if turn_manager.winner == 1 else "HÒA NHAU!")
 		show_message("TRẬN ĐẤU KẾT THÚC! %s (%s)" % [win_team, turn_manager.game_over_reason])
+		if boss_mode and not _campaign_result_recorded:
+			_handle_boss_campaign_result()
 		return
 
 	if turn_manager.double_move_piece_pos != Vector2i(-1, -1):
@@ -1570,6 +1801,348 @@ func _get_phase_name(p: TurnManager.Phase) -> String:
 		TurnManager.Phase.END_PHASE: return "END PHASE"
 		_: return "UNKNOWN"
 
+# -------------------------------------------------------------
+# Boss AI Battle Mode (10 Qliphoth Bosses)
+# -------------------------------------------------------------
+
+func start_boss_battle(boss_id: int) -> void:
+	var clamped_id: int = clampi(boss_id, 1, 10)
+	boss_mode = true
+	lan_mode = false
+	local_team = PieceData.Team.WHITE
+	active_boss_id = clamped_id
+	_boss_ai_scheduled = false
+	_campaign_result_recorded = false
+	if _campaign_result_overlay != null:
+		_campaign_result_overlay.visible = false
+	_local_white_mega_card = null
+	_local_black_mega_card = null
+	active_boss_profile = _load_boss_profile(clamped_id)
+
+	turn_manager = TurnManager.new()
+	if DisplayServer.get_name() != "headless":
+		var cs: Variant = _get_campaign_state()
+		if cs != null and cs.has_method("build_player_deck_resources"):
+			var deck_res: Variant = cs.call("build_player_deck_resources")
+			if typeof(deck_res) == TYPE_ARRAY and (deck_res as Array).size() == CardEngine.DECK_SIZE:
+				var typed_deck: Array[CardResource] = []
+				for c in (deck_res as Array):
+					if c is CardResource:
+						typed_deck.append(c as CardResource)
+				if typed_deck.size() == CardEngine.DECK_SIZE:
+					turn_manager.white_engine.set_custom_deck(typed_deck)
+	turn_manager.white_engine.manual_draw_mode = true
+	turn_manager.black_engine.manual_draw_mode = false
+	if turn_manager.has_method("start_boss_match"):
+		turn_manager.call("start_boss_match", clamped_id)
+	else:
+		turn_manager.start_game()
+		var mega_ids: Array = active_boss_profile.get("mega_cards", [])
+		for mid in mega_ids:
+			var mc: CardResource = CardDatabase.get_card(String(mid))
+			if mc != null:
+				turn_manager.black_engine.hand.append(mc)
+
+	if board_view != null:
+		board_view.setup(turn_manager, board_view.tiles_grid)
+		board_view.set_flipped(false)
+		board_view.allowed_control_team = int(PieceData.Team.WHITE)
+		var b_theme: Variant = active_boss_profile.get("board_theme", {})
+		if typeof(b_theme) == TYPE_DICTIONARY and not (b_theme as Dictionary).is_empty():
+			board_view.apply_board_theme(b_theme as Dictionary)
+
+	_clear_active_slot_visual(player_active_slot)
+	_clear_active_slot_visual(opponent_active_slot)
+	_apply_boss_ui_theme(active_boss_profile)
+	_cancel_card_selection(false)
+	_update_all_ui()
+
+	var b_name: String = String(active_boss_profile.get("name", "Boss #%d" % clamped_id))
+	var b_domain: String = String(active_boss_profile.get("domain_name", "Qliphoth"))
+	show_message("ĐẤU BOSS #%d: %s — %s!" % [clamped_id, b_name.to_upper(), b_domain.to_upper()])
+
+func _apply_boss_ui_theme(boss: Dictionary) -> void:
+	if boss.is_empty():
+		return
+	var ui_theme: Dictionary = boss.get("ui_theme", {}) as Dictionary
+	var bg_col: Color = ui_theme.get("bg_color", Color(0.055, 0.06, 0.075, 1.0)) as Color
+	var panel_col: Color = ui_theme.get("panel_bg", Color(0.075, 0.08, 0.105, 0.92)) as Color
+	var center_col: Color = ui_theme.get("center_bg", Color(0.10, 0.108, 0.14, 0.94)) as Color
+	var accent: Color = ui_theme.get("accent", Color("#F4A236")) as Color
+	var accent_dim: Color = ui_theme.get("accent_dim", Color(accent.r, accent.g, accent.b, 0.40)) as Color
+
+	var bg_rect: ColorRect = find_child("Background", true, false) as ColorRect
+	if bg_rect != null:
+		bg_rect.color = bg_col
+
+	var board_frame: Panel = find_child("ChessboardFrame", true, false) as Panel
+	if board_frame != null:
+		var bf_sb: StyleBoxFlat = StyleBoxFlat.new()
+		bf_sb.bg_color = panel_col
+		bf_sb.border_color = accent
+		bf_sb.border_width_left = 4
+		bf_sb.border_width_top = 4
+		bf_sb.border_width_right = 4
+		bf_sb.border_width_bottom = 4
+		bf_sb.corner_radius_top_left = 8
+		bf_sb.corner_radius_top_right = 8
+		bf_sb.corner_radius_bottom_left = 8
+		bf_sb.corner_radius_bottom_right = 8
+		bf_sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.35)
+		bf_sb.shadow_size = 16
+		board_frame.add_theme_stylebox_override("panel", bf_sb)
+
+	var right_panel: Panel = find_child("RightAreaPanel", true, false) as Panel
+	if right_panel != null:
+		var rp_sb: StyleBoxFlat = StyleBoxFlat.new()
+		rp_sb.bg_color = Color(panel_col.r, panel_col.g, panel_col.b, 0.92)
+		rp_sb.border_color = accent_dim
+		rp_sb.border_width_left = 2
+		rp_sb.border_width_top = 2
+		rp_sb.border_width_right = 2
+		rp_sb.border_width_bottom = 2
+		rp_sb.corner_radius_top_left = 10
+		rp_sb.corner_radius_top_right = 10
+		rp_sb.corner_radius_bottom_left = 10
+		rp_sb.corner_radius_bottom_right = 10
+		right_panel.add_theme_stylebox_override("panel", rp_sb)
+
+	var center_panel: Panel = find_child("CenterPanel", true, false) as Panel
+	if center_panel != null:
+		var cp_sb: StyleBoxFlat = StyleBoxFlat.new()
+		cp_sb.bg_color = Color(center_col.r, center_col.g, center_col.b, 0.94)
+		cp_sb.border_color = accent
+		cp_sb.border_width_top = 2
+		cp_sb.border_width_bottom = 2
+		center_panel.add_theme_stylebox_override("panel", cp_sb)
+
+	var boss_banner: PanelContainer = find_child("BossBanner", true, false) as PanelContainer
+	if boss_banner != null:
+		var bb_sb: StyleBoxFlat = StyleBoxFlat.new()
+		bb_sb.bg_color = panel_col
+		bb_sb.border_color = accent
+		bb_sb.border_width_left = 3
+		bb_sb.border_width_top = 1
+		bb_sb.border_width_right = 1
+		bb_sb.border_width_bottom = 1
+		bb_sb.corner_radius_top_left = 6
+		bb_sb.corner_radius_top_right = 6
+		bb_sb.corner_radius_bottom_left = 6
+		bb_sb.corner_radius_bottom_right = 6
+		bb_sb.content_margin_left = 10.0
+		bb_sb.content_margin_top = 4.0
+		bb_sb.content_margin_right = 10.0
+		bb_sb.content_margin_bottom = 4.0
+		boss_banner.add_theme_stylebox_override("panel", bb_sb)
+
+	var banner_lbl: Label = find_child("BossBannerLabel", true, false) as Label
+	if banner_lbl != null:
+		var b_id: int = int(boss.get("id", 0))
+		var b_name: String = String(boss.get("name", "BOSS"))
+		var b_domain: String = String(boss.get("domain_name", ""))
+		banner_lbl.text = "#%d %s • %s" % [b_id, b_name.to_upper(), b_domain.to_upper()]
+		banner_lbl.add_theme_color_override("font_color", accent.lightened(0.45))
+
+	if message_banner != null:
+		message_banner.add_theme_color_override("font_color", accent.lightened(0.35))
+
+	if end_turn_button != null:
+		var btn_sb: StyleBoxFlat = StyleBoxFlat.new()
+		btn_sb.bg_color = panel_col.lightened(0.08)
+		btn_sb.border_color = accent
+		btn_sb.border_width_left = 2
+		btn_sb.border_width_top = 2
+		btn_sb.border_width_right = 2
+		btn_sb.border_width_bottom = 2
+		btn_sb.corner_radius_top_left = 6
+		btn_sb.corner_radius_top_right = 6
+		btn_sb.corner_radius_bottom_left = 6
+		btn_sb.corner_radius_bottom_right = 6
+		end_turn_button.add_theme_stylebox_override("normal", btn_sb)
+		var btn_hover: StyleBoxFlat = btn_sb.duplicate() as StyleBoxFlat
+		btn_hover.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)
+		end_turn_button.add_theme_stylebox_override("hover", btn_hover)
+
+func _load_boss_profile(boss_id: int) -> Dictionary:
+	if ResourceLoader.exists("res://src/core/boss_database.gd"):
+		var db_script: Script = load("res://src/core/boss_database.gd") as Script
+		if db_script != null and db_script.has_method("get_boss"):
+			var res: Variant = db_script.call("get_boss", boss_id)
+			if typeof(res) == TYPE_DICTIONARY and not (res as Dictionary).is_empty():
+				return res as Dictionary
+	return _get_fallback_boss_profile(boss_id)
+
+func _get_fallback_boss_profile(boss_id: int) -> Dictionary:
+	var fallback: Dictionary = {
+		1: {"id": 1, "name": "Naamah", "domain_name": "Lãnh Địa Nahemoth", "mega_cards": ["MEGA_01", "MEGA_02"], "board_theme": {"tile_light": Color("#3B2430"), "tile_dark": Color("#190E15")}},
+		2: {"id": 2, "name": "Lilith", "domain_name": "Lãnh Địa Gamaliel", "mega_cards": ["MEGA_03", "MEGA_04"], "board_theme": {"tile_light": Color("#38213D"), "tile_dark": Color("#170D1C")}},
+		3: {"id": 3, "name": "Adramalech", "domain_name": "Lãnh Địa Samael", "mega_cards": ["MEGA_05", "MEGA_06"], "board_theme": {"tile_light": Color("#283626"), "tile_dark": Color("#111912")}},
+		4: {"id": 4, "name": "Baal", "domain_name": "Lãnh Địa Zaraq", "mega_cards": ["MEGA_07", "MEGA_08"], "board_theme": {"tile_light": Color("#213247"), "tile_dark": Color("#0D1521")}},
+		5: {"id": 5, "name": "Belphegor", "domain_name": "Lãnh Địa Thagirion", "mega_cards": ["MEGA_09", "MEGA_10"], "board_theme": {"tile_light": Color("#3C3122"), "tile_dark": Color("#1A140D")}},
+		6: {"id": 6, "name": "Asmodeus", "domain_name": "Lãnh Địa Golachab", "mega_cards": ["MEGA_11", "MEGA_12"], "board_theme": {"tile_light": Color("#44211D"), "tile_dark": Color("#1E0C0A")}},
+		7: {"id": 7, "name": "Astaroth", "domain_name": "Lãnh Địa Gha", "mega_cards": ["MEGA_13", "MEGA_14"], "board_theme": {"tile_light": Color("#2E283E"), "tile_dark": Color("#14111E")}},
+		8: {"id": 8, "name": "Lucifuge Rofocale", "domain_name": "Lãnh Địa Satariel", "mega_cards": ["MEGA_15", "MEGA_16"], "board_theme": {"tile_light": Color("#23293A"), "tile_dark": Color("#0D101A")}},
+		9: {"id": 9, "name": "Beelzebub", "domain_name": "Lãnh Địa Ghagiel", "mega_cards": ["MEGA_17", "MEGA_18"], "board_theme": {"tile_light": Color("#2F3824"), "tile_dark": Color("#151A0F")}},
+		10: {"id": 10, "name": "Satan & Moloch", "domain_name": "Lãnh Địa Thaumiel", "mega_cards": ["MEGA_19", "MEGA_20"], "board_theme": {"tile_light": Color("#4A1B20"), "tile_dark": Color("#1A080B")}},
+	}
+	return fallback.get(clampi(boss_id, 1, 10), fallback[1])
+
+func _schedule_boss_ai_turn() -> void:
+	if _boss_ai_scheduled or not boss_mode or turn_manager == null or turn_manager.is_game_over:
+		return
+	if not is_inside_tree():
+		return
+	_boss_ai_scheduled = true
+	var timer: SceneTreeTimer = get_tree().create_timer(0.45)
+	timer.timeout.connect(_execute_boss_ai_turn)
+
+func _execute_boss_ai_turn() -> void:
+	_boss_ai_scheduled = false
+	if not boss_mode or turn_manager == null or turn_manager.is_game_over:
+		return
+	if turn_manager.current_turn_team != PieceData.Team.BLACK:
+		return
+
+	var ran_boss_ai: bool = false
+	if ResourceLoader.exists("res://src/core/boss_ai.gd"):
+		var ai_script: Script = load("res://src/core/boss_ai.gd") as Script
+		if ai_script != null:
+			if ai_script.has_method("choose_and_execute_turn"):
+				ai_script.call("choose_and_execute_turn", turn_manager, PieceData.Team.BLACK)
+				ran_boss_ai = true
+			else:
+				var ai_inst: Variant = ai_script.new()
+				if ai_inst != null and ai_inst.has_method("choose_and_execute_turn"):
+					ai_inst.call("choose_and_execute_turn", turn_manager, PieceData.Team.BLACK)
+					ran_boss_ai = true
+
+	if not ran_boss_ai:
+		# Safe Fog-of-War fallback if BossAI is still being built by Ag2
+		if turn_manager.black_engine.has_pending_draw():
+			turn_manager.black_engine.claim_pending_draw()
+		var best_from: Vector2i = Vector2i(-1, -1)
+		var best_to: Vector2i = Vector2i(-1, -1)
+		var best_score: int = -9999
+		var holy: bool = turn_manager.death_ring_system.is_holy_war_active
+		for y in range(BoardState.BOARD_SIZE):
+			for x in range(BoardState.BOARD_SIZE):
+				var ppos: Vector2i = Vector2i(x, y)
+				var piece: PieceData = turn_manager.board.get_piece(ppos)
+				if piece == null or piece.team != PieceData.Team.BLACK:
+					continue
+				var moves: Array[Vector2i] = MoveValidator.get_legal_moves(turn_manager.board, ppos, holy)
+				for m in moves:
+					var target: PieceData = turn_manager.board.get_piece(m)
+					var sc: int = 0
+					if target != null and not target.is_stealth:
+						sc += target.points * 10
+					if m.x >= 3 and m.x <= 4 and m.y >= 3 and m.y <= 4:
+						sc += 3
+					if sc > best_score:
+						best_score = sc
+						best_from = ppos
+						best_to = m
+		if best_from != Vector2i(-1, -1):
+			turn_manager.execute_move(best_from, best_to)
+
+	if not turn_manager.is_game_over and turn_manager.current_turn_team == PieceData.Team.BLACK:
+		turn_manager.end_turn()
+
+	_update_all_ui()
+
+func _handle_boss_campaign_result() -> void:
+	_campaign_result_recorded = true
+	var won: bool = (turn_manager != null and turn_manager.winner == int(PieceData.Team.WHITE))
+	var cs: Variant = _get_campaign_state()
+	var reward_info: Dictionary = {}
+	if cs != null:
+		if won and cs.has_method("record_boss_victory"):
+			var r: Variant = cs.call("record_boss_victory", active_boss_id)
+			if typeof(r) == TYPE_DICTIONARY:
+				reward_info = r as Dictionary
+		elif not won and cs.has_method("record_boss_defeat"):
+			var r: Variant = cs.call("record_boss_defeat", active_boss_id)
+			if typeof(r) == TYPE_DICTIONARY:
+				reward_info = r as Dictionary
+
+	if DisplayServer.get_name() == "headless":
+		return
+	_show_campaign_result_overlay(won, reward_info)
+
+func _show_campaign_result_overlay(won: bool, info: Dictionary) -> void:
+	if _campaign_result_overlay != null:
+		_campaign_result_overlay.queue_free()
+		_campaign_result_overlay = null
+
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "CampaignResultOverlay"
+	panel.z_index = 210
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -360.0
+	panel.offset_top = -150.0
+	panel.offset_right = 360.0
+	panel.offset_bottom = 150.0
+
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.045, 0.08, 0.96)
+	sb.border_color = Color("#F59E0B") if won else Color("#DC2626")
+	sb.border_width_left = 3
+	sb.border_width_top = 3
+	sb.border_width_right = 3
+	sb.border_width_bottom = 3
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
+	sb.content_margin_left = 24.0
+	sb.content_margin_top = 20.0
+	sb.content_margin_right = 24.0
+	sb.content_margin_bottom = 20.0
+	panel.add_theme_stylebox_override("panel", sb)
+	add_child(panel)
+	_campaign_result_overlay = panel
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	panel.add_child(vb)
+
+	var b_name: String = String(active_boss_profile.get("name", "Boss #%d" % active_boss_id))
+	var title: Label = Label.new()
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	if won:
+		title.text = "CHIẾN THẮNG BOSS #%d — %s!" % [active_boss_id, b_name.to_upper()]
+		title.add_theme_color_override("font_color", Color("#FDE68A"))
+	else:
+		title.text = "THẤT BẠI TRƯỚC %s..." % b_name.to_upper()
+		title.add_theme_color_override("font_color", Color("#FCA5A5"))
+	vb.add_child(title)
+
+	var desc: Label = Label.new()
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 16)
+	desc.add_theme_color_override("font_color", Color("#F3F4F6"))
+	if won:
+		var earned: int = int(info.get("gold_earned", 100 + active_boss_id * 50))
+		var extra: String = "\nQUẦY BAR SHOP ĐÃ MỞ KHÓA!" if bool(info.get("shop_just_unlocked", false)) else ""
+		desc.text = "Ấn Qliphoth #%d đã được kích hoạt! (+%d Vàng)%s\nQuay lại Phòng Boss và đi qua hành lang thoát để trở về Quán Rượu." % [active_boss_id, earned, extra]
+	else:
+		var cons: int = int(info.get("consolation_gold", 25 + active_boss_id * 5))
+		desc.text = "Checkpoint giữ nguyên tại Boss #%d (+%d Vàng an ủi).\nTrở lại Phòng Boss..." % [active_boss_id, cons]
+	vb.add_child(desc)
+
+	var btn: Button = Button.new()
+	btn.custom_minimum_size = Vector2(360.0, 52.0)
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.text = "CHIẾN THẮNG! QUAY LẠI PHÒNG BOSS" if won else "THẤT BẠI... (QUAY LẠI PHÒNG BOSS)"
+	btn.pressed.connect(func():
+		if get_tree() != null and ResourceLoader.exists(BOSS_ROOM_SCENE_PATH):
+			get_tree().change_scene_to_file(BOSS_ROOM_SCENE_PATH)
+	)
+	vb.add_child(btn)
+
 # --- Bộ nhận Click & Drag-Drop cho Active/Passive Slot ---
 class SlotDropCatcher extends Control:
 	var slot_type: String = "active"
@@ -1589,6 +2162,8 @@ class SlotDropCatcher extends Control:
 				var team: PieceData.Team = _resolve_team()
 				if slot_type == "active":
 					controller.handle_active_slot_action(team)
+				elif slot_type == "mega":
+					controller.handle_mega_slot_action(team)
 				else:
 					controller.handle_passive_slot_action(team, slot_index)
 
@@ -1598,8 +2173,10 @@ class SlotDropCatcher extends Control:
 		var card: CardResource = data.get("card") as CardResource
 		if card == null:
 			return false
+		if slot_type == "mega":
+			return CardHandView.is_card_mega(card)
 		if slot_type == "active":
-			return card.is_active()
+			return card.is_active() and not CardHandView.is_card_mega(card)
 		return card.is_passive()
 
 	func _drop_data(_at_position: Vector2, data: Variant) -> void:
@@ -1609,6 +2186,8 @@ class SlotDropCatcher extends Control:
 		var team: PieceData.Team = _resolve_team()
 		if slot_type == "active":
 			controller.handle_active_slot_action(team, card)
+		elif slot_type == "mega":
+			controller.handle_mega_slot_action(team, card)
 		else:
 			controller.handle_passive_slot_action(team, slot_index, card)
 
@@ -1621,6 +2200,7 @@ class CardInspector extends Control:
 	const COLOR_INK: Color = Color(0.102, 0.102, 0.114, 1.0)
 	const COLOR_BORDER: Color = Color("#121014")
 
+	var _vbox: VBoxContainer
 	var _card_holder: Control
 	var _art_icon: TextureRect
 	var _frame_rect: TextureRect
@@ -1638,17 +2218,22 @@ class CardInspector extends Control:
 		_build_ui()
 
 	func _build_ui() -> void:
-		var vbox: VBoxContainer = VBoxContainer.new()
-		vbox.name = "InspectorVBox"
-		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_theme_constant_override("separation", 8)
-		add_child(vbox)
+		_vbox = VBoxContainer.new()
+		_vbox.name = "InspectorVBox"
+		_vbox.custom_minimum_size = Vector2(PREVIEW_W, 0.0)
+		_vbox.size = Vector2(PREVIEW_W, 0.0)
+		_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_vbox.add_theme_constant_override("separation", 6)
+		add_child(_vbox)
 
 		_card_holder = Control.new()
 		_card_holder.name = "CardPreview"
 		_card_holder.custom_minimum_size = Vector2(PREVIEW_W, PREVIEW_H)
+		_card_holder.size = Vector2(PREVIEW_W, PREVIEW_H)
+		_card_holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_card_holder.clip_contents = true
 		_card_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(_card_holder)
+		_vbox.add_child(_card_holder)
 
 		_art_icon = TextureRect.new()
 		_art_icon.name = "ArtIcon"
@@ -1656,9 +2241,9 @@ class CardInspector extends Control:
 		_art_icon.clip_contents = true
 		_art_icon.set_anchors_preset(PRESET_TOP_WIDE)
 		_art_icon.offset_left = 12.0
-		_art_icon.offset_top = 56.0
+		_art_icon.offset_top = 60.0
 		_art_icon.offset_right = -12.0
-		_art_icon.offset_bottom = 252.0
+		_art_icon.offset_bottom = 248.0
 		_art_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_art_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_art_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -1670,21 +2255,21 @@ class CardInspector extends Control:
 		_frame_rect.set_anchors_preset(PRESET_FULL_RECT)
 		_frame_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_frame_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_frame_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_frame_rect.stretch_mode = TextureRect.STRETCH_SCALE
 		_card_holder.add_child(_frame_rect)
 
 		_title_label = Label.new()
 		_title_label.name = "TitleLabel"
 		_title_label.set_anchors_preset(PRESET_TOP_WIDE)
 		_title_label.offset_left = 56.0
-		_title_label.offset_top = 16.0
+		_title_label.offset_top = 14.0
 		_title_label.offset_right = -48.0
 		_title_label.offset_bottom = 52.0
 		_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_title_label.clip_text = true
-		_title_label.add_theme_font_size_override("font_size", 18)
+		_title_label.add_theme_font_size_override("font_size", 17)
 		_title_label.add_theme_color_override("font_color", COLOR_INK)
 		_card_holder.add_child(_title_label)
 
@@ -1692,9 +2277,9 @@ class CardInspector extends Control:
 		card_desc.name = "CardDescPreview"
 		card_desc.set_anchors_preset(PRESET_FULL_RECT)
 		card_desc.offset_left = 20.0
-		card_desc.offset_top = 268.0
+		card_desc.offset_top = 266.0
 		card_desc.offset_right = -20.0
-		card_desc.offset_bottom = -32.0
+		card_desc.offset_bottom = -30.0
 		card_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1706,6 +2291,7 @@ class CardInspector extends Control:
 		_desc_panel = PanelContainer.new()
 		_desc_panel.name = "InspectorDescPanel"
 		_desc_panel.custom_minimum_size = Vector2(PREVIEW_W, 0.0)
+		_desc_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_desc_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sb: StyleBoxFlat = StyleBoxFlat.new()
 		sb.bg_color = COLOR_PARCHMENT
@@ -1719,11 +2305,11 @@ class CardInspector extends Control:
 		sb.corner_radius_bottom_left = 6
 		sb.corner_radius_bottom_right = 6
 		sb.content_margin_left = 12.0
-		sb.content_margin_top = 10.0
+		sb.content_margin_top = 8.0
 		sb.content_margin_right = 12.0
-		sb.content_margin_bottom = 10.0
+		sb.content_margin_bottom = 8.0
 		_desc_panel.add_theme_stylebox_override("panel", sb)
-		vbox.add_child(_desc_panel)
+		_vbox.add_child(_desc_panel)
 
 		var dv: VBoxContainer = VBoxContainer.new()
 		dv.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1732,7 +2318,9 @@ class CardInspector extends Control:
 
 		_desc_title = Label.new()
 		_desc_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_desc_title.add_theme_font_size_override("font_size", 16)
+		_desc_title.custom_minimum_size = Vector2(PREVIEW_W - 24.0, 0.0)
+		_desc_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_desc_title.add_theme_font_size_override("font_size", 14)
 		_desc_title.add_theme_color_override("font_color", COLOR_INK)
 		dv.add_child(_desc_title)
 
@@ -1740,16 +2328,17 @@ class CardInspector extends Control:
 		_desc_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_desc_body.custom_minimum_size = Vector2(PREVIEW_W - 24.0, 0.0)
 		_desc_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_desc_body.add_theme_font_size_override("font_size", 14)
+		_desc_body.add_theme_font_size_override("font_size", 13)
 		_desc_body.add_theme_color_override("font_color", COLOR_INK)
 		dv.add_child(_desc_body)
 
-	func show_card(card: CardResource, anchor_global_rect: Rect2) -> void:
+	func show_card(card: CardResource, _anchor_global_rect: Rect2) -> void:
 		if card == null:
 			hide_inspector()
 			return
-		var is_act: bool = card.is_active()
-		var frame_path: String = GameController.FRAME_ACTIVE_PATH if is_act else GameController.FRAME_PASSIVE_PATH
+		var is_mega: bool = CardHandView.is_card_mega(card)
+		var is_act: bool = (not is_mega) and card.is_active()
+		var frame_path: String = GameController.FRAME_MEGA_PATH if is_mega else (GameController.FRAME_ACTIVE_PATH if is_act else GameController.FRAME_PASSIVE_PATH)
 		if ResourceLoader.exists(frame_path):
 			_frame_rect.texture = load(frame_path) as Texture2D
 		if card.icon_path != "" and ResourceLoader.exists(card.icon_path):
@@ -1762,24 +2351,24 @@ class CardInspector extends Control:
 		if card_desc != null:
 			card_desc.text = card.description
 
-		var kind_tag: String = "ACTIVE • THE SUN" if is_act else "PASSIVE • THE MOON"
+		var kind_tag: String = "MEGA • THE ABYSS" if is_mega else ("ACTIVE • THE SUN" if is_act else "PASSIVE • THE MOON")
 		_desc_title.text = "%s (%s)" % [card.title, kind_tag]
 		_desc_body.text = card.description
 		visible = true
-		reset_size()
+		_vbox.size = Vector2(PREVIEW_W, 0.0)
+		_vbox.reset_size()
 
 		var vp: Vector2 = VIEWPORT_BOUNDS
 		if is_inside_tree() and get_viewport_rect().size.x > 0.0:
 			vp = get_viewport_rect().size
-		var box_size: Vector2 = get_combined_minimum_size()
-		var target_x: float = anchor_global_rect.end.x + 16.0
-		if target_x + box_size.x > vp.x - 16.0:
-			target_x = anchor_global_rect.position.x - box_size.x - 16.0
-		var target_y: float = anchor_global_rect.position.y - box_size.y - 16.0
-		if target_y < 16.0:
-			target_y = anchor_global_rect.position.y - box_size.y * 0.35
-		target_x = clampf(target_x, 16.0, maxf(16.0, vp.x - box_size.x - 16.0))
-		target_y = clampf(target_y, 16.0, maxf(16.0, vp.y - box_size.y - 16.0))
+		var box_w: float = PREVIEW_W
+		var box_h: float = maxf(_vbox.get_combined_minimum_size().y, PREVIEW_H + 86.0)
+		var top_clear: float = vp.y * 0.305
+		var bot_clear: float = vp.y * 0.775
+		var target_x: float = vp.x - box_w - 28.0
+		var target_y: float = clampf((top_clear + bot_clear - box_h) * 0.5, top_clear, maxf(top_clear, bot_clear - box_h))
+		target_x = clampf(target_x, 20.0, maxf(20.0, vp.x - box_w - 20.0))
+		target_y = clampf(target_y, 20.0, maxf(20.0, vp.y - box_h - 20.0))
 		global_position = Vector2(target_x, target_y)
 
 	func hide_inspector() -> void:

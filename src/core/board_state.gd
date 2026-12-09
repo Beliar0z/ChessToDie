@@ -24,6 +24,12 @@ var gravity_vortex: Dictionary = {} # "center": Vector2i, "turns": int
 var fire_diagonals: Array[Vector2i] = []
 var barrier_burn_zones: Dictionary = {} # Vector2i -> Dictionary {"turns": int, "origin_team": int}
 
+# Mega Domain trap / hazard fields (Milestone 2B)
+var samael_traps: Dictionary = {} # Vector2i -> Dictionary {"type": String, "owner": int}
+var satariel_fog_cells: Array[Vector2i] = []
+var satariel_owner: int = -1
+var zaraq_lightning_cells: Array[Vector2i] = []
+
 func _init() -> void:
 	_init_empty_grid()
 
@@ -48,6 +54,10 @@ func setup_initial_board() -> void:
 	gravity_vortex.clear()
 	fire_diagonals.clear()
 	barrier_burn_zones.clear()
+	samael_traps.clear()
+	satariel_fog_cells.clear()
+	satariel_owner = -1
+	zaraq_lightning_cells.clear()
 
 	# White back rank (y = 0)
 	set_piece(Vector2i(0, 0), PieceData.new(PieceData.PieceType.ROOK, PieceData.Team.WHITE))
@@ -286,5 +296,11 @@ func clone() -> BoardState:
 
 	for cell in barrier_burn_zones:
 		new_board.barrier_burn_zones[cell] = barrier_burn_zones[cell].duplicate()
+
+	for cell in samael_traps:
+		new_board.samael_traps[cell] = samael_traps[cell].duplicate()
+	new_board.satariel_fog_cells = satariel_fog_cells.duplicate()
+	new_board.satariel_owner = satariel_owner
+	new_board.zaraq_lightning_cells = zaraq_lightning_cells.duplicate()
 
 	return new_board

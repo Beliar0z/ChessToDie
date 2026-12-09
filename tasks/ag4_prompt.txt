@@ -1,0 +1,19 @@
+Bạn là Ag4 (Blender 3D Artist) tại E:\ChessToDie.
+
+NHIỆM VỤ (MILESTONE 3A++ — HERO PROPS QUÁN RƯỢU & NÂNG CẤP NHÂN VẬT DARK GOTHIC):
+Đọc kỹ:
+1. E:\ChessToDie\tasks\blender_spec.md
+2. E:\ChessToDie\tools\blender\generate_tavern_props.py (giữ nguyên chuẩn hệ trục Godot `export_yup=True` và vật liệu Principled BSDF của Blender 5.3.0!)
+
+THỰC HIỆN ĐẦY ĐỦ:
+1. Tạo script `E:\ChessToDie\tools\blender\generate_tavern_hero_props.py` xuất 4 Hero Props mới + nâng cấp 2 nhân vật hiện có vào `E:\ChessToDie\assets\models\tavern\`:
+   - `stone_fireplace.glb` (lò sưởi đá khối Gothic có vòm, ống khói cao 4.4m, củi cháy + than hồng/lửa phát sáng Emission, chân nến trên bệ lò)
+   - `oak_barrel_cluster.glb` (cụm 3 thùng gỗ ủ rượu bầu cong có đai sắt đinh tán + vòi đồng + chai & cốc trên nắp)
+   - `gothic_bookshelf.glb` (tủ sách cổ cao 2.85m đầy 40-50 cuốn sách bìa da đủ màu nghiêng tự nhiên + lọ thuốc phát sáng + nến)
+   - `wainscot_panel.glb` (mảng lam gỗ chân tường dài 2.0m x cao 1.15m có chân tường, 3 ô panel chạm lõm & gờ trên vát bevel)
+   - Ghi đè nâng cấp `bartender_npc.glb` (thêm tạp dề da có khóa đồng, áo choàng xếp nếp mềm, mũ thợ săn Gothic sắc nét, đôi mắt hổ phách phát sáng, tay giữ bình/ly rượu — giữ nguyên `y = 0`, mặt hướng `-X`)
+   - Ghi đè nâng cấp `boss_throne_table.glb` (bàn tế đàn chạm phù điêu + 32 quân cờ đặt đúng khai cuộc + 2 chân nến 3 nhánh + ngai vàng lưng cao 3.0m đệm nhung đỏ + Thực thể Boss áo choàng mũ trùm có vương miện gai sắt & mắt phát sáng — giữ nguyên `y = 0`, Boss ngồi ở `-Z` nhìn về `+Z`)
+2. Chạy `& "E:\blender\blender.exe" --background --python E:\ChessToDie\tools\blender\generate_tavern_hero_props.py`.
+3. Xác nhận đủ 6/6 file `.glb` đều > 15 KB và không có lỗi Python/Blender.
+
+RÀNG BUỘC: Chỉ làm việc trong `tools/blender/` và `assets/models/tavern/`. KHÔNG sửa `design/` hay `src/`.

@@ -1,0 +1,88 @@
+[gd_scene load_steps=7 format=3 uid="uid://ctd_boss_room_3d"]
+
+[ext_resource type="Script" path="res://src/scenes/boss_room_3d.gd" id="1_boss_room_script"]
+[ext_resource type="Script" path="res://src/scenes/fps_player.gd" id="2_fps_script"]
+
+[sub_resource type="Environment" id="Environment_boss_chamber"]
+background_mode = 1
+background_color = Color(0.035, 0.035, 0.052, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.19, 0.18, 0.24, 1)
+ambient_light_energy = 0.28
+tonemap_mode = 3
+ssao_enabled = true
+ssao_radius = 1.1
+ssao_intensity = 1.6
+glow_enabled = true
+glow_intensity = 0.75
+glow_bloom = 0.16
+fog_enabled = true
+fog_light_color = Color(0.06, 0.06, 0.09, 1)
+fog_density = 0.014
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.022
+volumetric_fog_albedo = Color(0.16, 0.14, 0.18, 1)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.4
+height = 1.75
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_exit_load"]
+size = Vector3(3.6, 3.6, 2.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_exit_end"]
+size = Vector3(3.6, 3.6, 2.2)
+
+[node name="BossRoom3D" type="Node3D"]
+script = ExtResource("1_boss_room_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_boss_chamber")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.92, -0.25, 0.30, 0, 0.77, 0.64, -0.39, -0.59, 0.71, 0, 10, 6)
+light_color = Color(0.86, 0.88, 0.96, 1)
+light_energy = 0.85
+shadow_enabled = true
+
+[node name="RoomGeometry" type="Node3D" parent="."]
+
+[node name="EntryDoorAnchor" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9.0)
+
+[node name="ExitCorridor" type="Node3D" parent="."]
+
+[node name="ExitLoadTrigger" type="Area3D" parent="ExitCorridor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -10.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ExitCorridor/ExitLoadTrigger"]
+shape = SubResource("BoxShape3D_exit_load")
+
+[node name="ExitLoopEndTrigger" type="Area3D" parent="ExitCorridor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -22.2)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ExitCorridor/ExitLoopEndTrigger"]
+shape = SubResource("BoxShape3D_exit_end")
+
+[node name="FPSPlayer" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 7.0)
+script = ExtResource("2_fps_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FPSPlayer"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="Head" type="Node3D" parent="FPSPlayer"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+
+[node name="Camera3D" type="Camera3D" parent="FPSPlayer/Head"]
+current = true
+fov = 68.0
+near = 0.05
+far = 160.0
+
+[node name="InteractRay" type="RayCast3D" parent="FPSPlayer/Head"]
+target_position = Vector3(0, 0, -4.2)
+collide_with_areas = true
+
+[node name="HUD" type="CanvasLayer" parent="."]

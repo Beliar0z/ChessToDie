@@ -1,109 +1,103 @@
-# ĐẶC TẢ SỬA LỖI TOÀN DIỆN CORE LOGIC (SPRINT A - 51 LÁ BÀI & CỜ VUA)
-**Người nhận:** Ag2 (Game Developer - GDScript Godot 4.7)
-**Nguồn:** Kiểm toán 100% code đối chiếu `design/GDD_Core.md`
-**Mục tiêu:** Sửa triệt để toàn bộ lỗi logic trong `src/core/` và `src/scenes/game_controller.gd` TRƯỚC KHI làm đợt cải tổ UI/VFX ở Sprint B.
+# CODE SPEC (AG2) — MILESTONE 3A: CAMPAIGN PROGRESSION, CHECKPOINT, QUÁN BAR SHOP CORE & DIVINE CAP
+**Tham chiếu chân lý:** `design/GDD_Core.md`, `design/10 con boss và 20 lá mega.md`, `tasks/STATE.md`
+**Engine:** Godot 4.7.1 (`E:\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe`)
+**Ngôn ngữ:** GDScript chuẩn typed (`var x: int`, `func foo() -> void`).
 
 ---
 
-## 1. SỬA LỖI ACTIVE CARDS & LUẬT CỜ CƠ BẢN
-
-1. **`ACTIVE_01` (Song Trùng — 1 quân cờ đi 2 nước):**
-   - Thêm trạng thái trong `TurnManager`: `var double_move_piece_pos: Vector2i = Vector2i(-1, -1)` (reset về `Vector2i(-1, -1)` khi bắt đầu/kết thúc lượt).
-   - Khi `execute_move(from_pos, to_pos)` chạy:
-     - Nếu `double_move_piece_pos != Vector2i(-1, -1)` và `from_pos != double_move_piece_pos`: trả về `false` (nước thứ 2 bắt buộc phải đi bằng đúng quân đang có hiệu ứng Song Trùng!).
-     - Sau khi di chuyển quân `piece`: nếu `piece.double_move_active` là `true`:
-       - Tắt `piece.double_move_active = false`.
-       - Đặt `double_move_piece_pos = to_pos`.
-       - Cập nhật `current_phase = Phase.MOVE_PHASE` và **RETURN `true` KHÔNG gọi `end_turn()`** để người chơi (kể cả Hậu hay bất kỳ quân nào) đi tiếp nước thứ 2!
-     - Khi đi xong nước thứ 2 (`from_pos == double_move_piece_pos`): reset `double_move_piece_pos = Vector2i(-1, -1)` rồi gọi `end_turn()` bình thường!
-   - Trong `game_controller.gd`: khi `double_move_piece_pos != Vector2i(-1, -1)`, tự động chọn lại ô `double_move_piece_pos` và hiện banner `"SONG TRÙNG: ĐI TIẾP NƯỚC THỨ 2!"`.
-
-2. **Nhập thành chuẩn FIDE + `PASSIVE_13` (Nhập Thành Thiên Uyển):**
-   - Trong `BoardState.move_piece(from_pos, to_pos)` (hoặc `TurnManager.execute_move`):
-     - Nếu `piece.type == KING` và `absi(to_pos.x - from_pos.x) == 2`:
-       - Nhập thành cánh Vua (`to_pos.x == 6`): di chuyển Xe từ `(7, y)` sang `(5, y)` (tăng `rook.move_count += 1`, `record_position`).
-       - Nhập thành cánh Hậu (`to_pos.x == 2`): di chuyển Xe từ `(0, y)` sang `(3, y)`.
-     - Trong `TurnManager.execute_move`: bắn `passive_manager.evaluate_triggers("castling", {"active_team": current_turn_team, "king_pos": to_pos, "board": board})` để kích hoạt `PASSIVE_13`.
-
-3. **`ACTIVE_02` (Dịch Chuyển):**
-   - Trong `_execute_active_effect`: bắt buộc `p.team == current_turn_team`, `p.type != QUEEN`, `p.type != ROOK`, ô đích trống, không bị cấm và sau khi dịch chuyển không gây chiếu Vua đối thủ (và không để Vua mình bị chiếu).
-
-4. **`ACTIVE_14` (Triệu Hồn Mộ Địa — duy trì 1 turn duy nhất):**
-   - Thêm `var temporary_summon_turns: int = 0` trong `PieceData`.
-   - Khi `ACTIVE_14` triệu hồi quân từ mộ: đặt `revived.temporary_summon_turns = 1`.
-   - Trong `_process_piece_status_countdowns()`: nếu `p.temporary_summon_turns > 0`, trừ 1; nếu về `0` thì gỡ quân khỏi bàn cờ trả về mộ!
-
-5. **`ACTIVE_15`, `ACTIVE_16`, `ACTIVE_17` (Hiến tế tạo Xe/Mã-Tượng/Hậu — chờ 1 turn + spawn góc):**
-   - Quân vừa được triệu hồi bằng hiến tế đặt `is_locked = true; locked_turns = 1` (chờ 1 turn mới được đi đúng GDD).
-   - Ưu tiên spawn tại `A1/H1` (Trắng) hoặc `A8/H8` (Đen). Nếu cả 2 ô góc đang bận, lưu vào hàng đợi `pending_sacrifice_spawns` và tự spawn ngay khi 1 trong 2 ô góc trống!
-
-6. **`ACTIVE_27` (Bù Nhìn Thế Thân — 3 turn hoặc bị >= 3 quân địch vây ăn):**
-   - Thêm `var scarecrow_turns: int = 0` trong `PieceData`. Khi spawn đặt `crow.scarecrow_turns = 3`.
-   - Trong `_process_piece_status_countdowns()`: trừ `scarecrow_turns`; nếu về 0 hoặc bị >= 3 quân địch có thể tấn công vào ô đó thì tự hủy Bù nhìn.
-
-7. **`ACTIVE_28` (Bóng Ma Chiến Trường):**
-   - Sửa `p.stealth_turns = 3` (đúng GDD dòng 52 là 3 turn, không phải 2).
-
-8. **`ACTIVE_29` (Phân Thân Thuật):**
-   - Khi một quân có `is_clone == true` di chuyển đè lên ô có quân địch trong `execute_move()`:
-     - Đếm số phân thân cùng `team` và `clone_source_type` còn trên sân (`ban_rounds = max(1, clone_count)`).
-     - KHÔNG giết quân địch vào mộ, mà set `captured.is_banned = true; captured.banned_turns = ban_rounds` (để quân địch nằm nguyên trạng thái Ban hoặc lưu tạm và không đi/không bị ăn) và **xóa phân thân vừa đánh** khỏi bàn cờ!
-   - Trong `game_controller.gd`: cập nhật targeting cho `ACTIVE_29` cho phép chọn đúng số ô sân nhà (Tốt: tối đa 5, Mã/Tượng: 2, Vua: 3; không cho chọn Hậu & Xe).
-
-9. **`ACTIVE_30` (Hố Đen Trọng Lực — hàng 4/5, hút bán kính 2 ô vào 1 ô, vào tâm Ban 3 turn):**
-   - Trong `_execute_active_effect("ACTIVE_30")`:
-     - Với mọi quân cờ trên bàn (trừ quân đang ở đúng tâm `center`), nếu `maxi(absi(pos.x - center.x), absi(pos.y - center.y)) <= 2`:
-       - Tính vector kéo vào 1 ô: `step = Vector2i(signi(center.x - pos.x), signi(center.y - pos.y))`, `new_pos = pos + step`.
-       - Nếu `new_pos == center`: quân bị hút vào tâm -> set `p.is_banned = true; p.banned_turns = 3` (kể cả quân mình!). Nếu ô tâm đã có quân khác, đặt ở ô trống gần tâm nhất và vẫn gắn `is_banned = true; banned_turns = 3`.
-       - Nếu `new_pos != center` và ô `new_pos` trống: di chuyển quân từ `pos` sang `new_pos`.
+## 1. HỢP ĐỒNG ĐƯỜNG DẪN & SCENE (KHỚP 100% VỚI AG3)
+- Scene Quán Rượu (Spawn Hub FPS): `res://assets/ui/tavern_hub_3d.tscn`
+- Scene Phòng Boss 3D: `res://assets/ui/boss_room_3d.tscn`
+- Scene Bàn cờ 2D: `res://assets/ui/game_scene.tscn`
+- Ảnh Lá bài Record Cây Qliphoth: `res://assets/sprites/cards/qliphoth_record_card.png`
+- 10 mô hình Cánh cửa 3D: `res://assets/models/door_01.glb` .. `res://assets/models/door_10.glb`
 
 ---
 
-## 2. SỬA TRIỆT ĐỂ 100% 20 LÁ PASSIVE
-
-1. **Sửa lỗi `PASSIVE_20` (Ban > 2 lượt — QUAN TRỌNG NHẤT):**
-   - Trong `TurnManager._process_piece_status_countdowns()`:
-     - **BẮT BUỘC thêm khối đếm ngược `is_banned`:**
-       ```gdscript
-       if p.is_banned:
-           p.banned_turns -= 1
-           if p.banned_turns <= 0:
-               p.is_banned = false
-               p.banned_turns = 0
-       ```
-     - Kiểm tra kỹ: khi Trắng kích hoạt `PASSIVE_20` lên quân Đen vừa ăn quân Trắng (trong lượt Đen hoặc ngay sau nước ăn của Đen), quân Đen sẽ bị Ban đúng **2 lượt của Đen** rồi tự động gỡ Ban! (Chú ý: nếu quân Đen vừa ăn ở lượt Đen và `PASSIVE_20` kích hoạt TRƯỚC `end_turn()` của Đen, tránh trừ mất 1 lượt ngay cuối lượt đó bằng cách dùng cờ `just_applied_ban` hoặc chỉ trừ từ lượt sau, đảm bảo đúng tròn 2 lượt bị khóa!).
-2. **Sửa luật Passive chỉ kích hoạt từ lượt tiếp theo (`GDD_Core.md` dòng 14):**
-   - Trong `PassiveManager.evaluate_triggers()`: bỏ qua mọi slot có `int(slot.get("turns_on_board", 0)) < 1` (chỉ ngoại lệ nếu muốn test riêng, hoặc trong test hãy advance 1 turn trước khi kích hoạt Passive).
-   - Cập nhật `test_runner.gd` nếu có test cũ úp bài rồi kích hoạt ngay cùng lượt (phải đặt `turns_on_board = 1` hoặc qua lượt đúng luật GDD).
-3. **`PASSIVE_05` (Kết Giới Thiêu Đốt):**
-   - Trong `execute_passive_trigger("PASSIVE_05")`: nếu `target_pos == Vector2i(-1, -1)` và `not board.move_history.is_empty()`, lấy `target_pos = board.move_history.back()["to"]`.
-   - Trong `TurnManager._process_board_hazards()`:
-     - Duyệt `board.barrier_burn_zones`: với mỗi ô có quân cờ đứng trong đó, trừ `0.5` điểm (`piece.hp` hoặc thêm `var current_points: float` / trừ trực tiếp điểm; nếu về `<= 0` thì tiêu diệt quân đó đưa vào mộ), bắn event `point_penalty_applied` cho `PASSIVE_19`, sau đó giảm `turns` của zone đi 1 (khi `turns <= 0` xóa khỏi `barrier_burn_zones`).
-4. **`PASSIVE_06` (Nữ Hoàng Khóa Chân):**
-   - Trong `BoardState.execute_queen_tether()`: **BỎ 2 dòng `q.is_locked = true; q.locked_turns = 2`** để đúng 100% `GDD_Core.md` dòng 64 (chỉ kéo cả 2 Hậu về vị trí cách đó 2 nước đi).
-5. **`PASSIVE_08` (Đảo Nghịch Thời Gian) & `PASSIVE_14` (Thoát Hiểm Hoàng Cung):**
-   - Trong `TurnManager.execute_move()`: sau khi di chuyển, nếu `MoveValidator.is_in_check(board, opp_team)`:
-     - Tăng `piece.check_count += 1` (phục vụ `PASSIVE_11`!).
-     - Bắn `passive_manager.evaluate_triggers("king_checked", {"checked_team": opp_team, "checking_piece": piece, "max_check_count": piece.check_count, "board": board})`.
-   - Trong `TurnManager`: thêm `var forced_king_move_team: int = -1`. Khi `PASSIVE_14` kích hoạt: dịch chuyển Vua đồng minh đến `target_pos` và đặt `forced_king_move_team = int(opp_team)`. Trong `execute_move()` và `BoardView`: khi `forced_king_move_team == int(current_turn_team)`, chỉ cho phép Vua di chuyển (nếu Vua còn nước đi hợp lệ), sau khi đi xong reset `forced_king_move_team = -1`.
-6. **Triển khai đủ 6 lá Passive đang thiếu trong `execute_passive_trigger()`:**
-   - `PASSIVE_11` (Kỳ Thủ Lão Luyện): tìm quân đồng minh có `check_count >= 10` -> set `is_immortal = true; immortal_turns = 3`.
-   - `PASSIVE_12` (Ngũ Thập Luân Hồi): thêm `var passive_12_used: bool = false`. Nếu `not passive_12_used` và `total_moves_played >= 50` và điểm 2 bên bằng nhau -> đánh dấu `passive_12_used = true`, reset bàn cờ về trạng thái ban đầu (`board.setup_initial_board()`).
-   - `PASSIVE_13` (Nhập Thành Thiên Uyển): sau khi nhập thành, dịch Vua (và Xe đi kèm) lùi về phía giữa bàn cờ thêm 1 ô nếu ô đó trống.
-   - `PASSIVE_17` (Đoạn Tuyệt Liên Hoàn): thêm helper `BoardState.has_three_diagonal_pawns(team) -> Array[Vector2i]`. Truyền vào `evaluate_triggers`. Khi kích hoạt `PASSIVE_17`, tiêu diệt 1 con Tốt đối thủ nằm trong chuỗi 3 Tốt chéo tại `target_pos` (hoặc con đầu tiên nếu không truyền `target_pos`).
-   - `PASSIVE_18` (Hỏa Diễm Tam Điểm): khi bản thân có 3 Tốt tạo đường chéo, điền các ô thuộc đường chéo đó vào `board.fire_diagonals`. Trong `execute_move()`: mọi quân di chuyển vào ô nằm trong `board.fire_diagonals` bị trừ `1` điểm (nếu về `<= 0` bị tiêu diệt, bắn `point_penalty_applied` cho `PASSIVE_19`).
-   - `PASSIVE_19` (Cộng Hưởng Bộc Phá): khi đội bị trừ điểm (từ `PASSIVE_05`, `PASSIVE_18`, hoặc Vòng lửa sinh tử), kích hoạt sẽ buff `+2` điểm cho toàn bộ quân đồng minh đang chịu ảnh hưởng.
-   - Đảm bảo `game_controller.gd` có targeting step cho `PASSIVE_17` (chọn 1 trong 3 Tốt chéo địch).
+## 2. MỞ RỘNG DATA MODEL (`src/resources/card_resource.gd`)
+- Thêm `DIVINE` vào `enum CardType { ACTIVE, PASSIVE, MEGA, DIVINE }`.
+- Thêm hàm helper `func is_divine() -> bool: return card_type == CardType.DIVINE`.
+- **LƯU Ý:** KHÔNG thêm lá bài Thần Thánh giả vào `CardDatabase` làm hỏng số lượng 71 lá hiện tại (51 cơ bản + 20 Mega). 10 lá Thần Thánh đang chờ Game Designer chốt hiệu ứng ở Giai đoạn 3B; trước mắt chỉ chuẩn bị enum `DIVINE` + khung kiểm tra giới hạn trong `CampaignState`.
 
 ---
 
-## 3. MỞ RỘNG BỘ UNIT TEST (`src/core/test_runner.gd`)
-Thêm ít nhất 5 test cases mới (nâng tổng lên **20/20 PASS**):
-- Test 16: `test_active_01_double_move_queen` (dùng `ACTIVE_01` lên Hậu Trắng -> Hậu đi được ĐÚNG 2 nước liên tiếp trong cùng 1 turn mới chuyển lượt sang Đen!).
-- Test 17: `test_passive_20_ban_exact_two_turns` (quân Đen ăn quân Trắng -> kích hoạt `PASSIVE_20` -> quân Đen bị Ban đúng 2 lượt của Đen, sang lượt thứ 3 tự động gỡ Ban và đi lại bình thường!).
-- Test 18: `test_passive_next_turn_rule_and_burn_zone` (Passive mới úp trong turn 1 KHÔNG thể kích hoạt ngay trong turn 1; `PASSIVE_05` đốt 0.5đ/lượt và tự tắt sau 2 lượt; `PASSIVE_06` kéo 2 Hậu về không tự ý khóa).
-- Test 19: `test_gravity_vortex_and_castling_and_temp_summon` (`ACTIVE_30` hút quân bán kính 2 ô vào 1 ô & Ban quân vào tâm 3 turn; Nhập thành di chuyển cả Vua và Xe; `ACTIVE_14` quân triệu hồi mộ tự biến mất sau 1 turn).
-- Test 20: `test_remaining_passives_11_12_14_17_18_19` (kiểm tra `PASSIVE_11` bất tử sau 10 lần chiếu, `PASSIVE_14` ép đi Vua, `PASSIVE_17` hủy Tốt chéo, `PASSIVE_18` đường chéo lửa trừ 1đ, `PASSIVE_19` buff +2đ).
+## 3. TẠO MỚI `src/core/campaign_state.gd` (`class_name CampaignState`)
+Quản lý toàn bộ tiến trình chiến dịch, checkpoint, tiền tệ, 10 ấn Qliphoth, bộ bài 27 lá tùy chỉnh và luồng quay về Quán Rượu / Phòng Boss.
 
-Chạy `& "E:\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe" --headless --path E:\ChessToDie -s res://src/core/test_runner.gd` đảm bảo **20/20 PASS** và KHÔNG chạy cửa sổ đồ họa trong bước này.
-TUYỆT ĐỐI KHÔNG sửa file trong `design/` hoặc `assets/`. Chỉ làm việc trong `src/`.
+### 3.1. Singleton & Persistence
+- `static var _instance: CampaignState = null`
+- `static func get_instance() -> CampaignState` (tạo mới nếu null)
+- `static func reset_instance() -> CampaignState` (dùng cho unit test sạch)
+- `func reset() -> void`
+
+### 3.2. Các biến trạng thái bắt buộc
+- `var current_boss_checkpoint: int = 1` (`1..10`)
+- `var defeated_bosses: Array[int] = []` (các `boss_id` từ `1..10` đã đánh bại — ứng với 10 quả cầu ấn trên Lá bài Cây Qliphoth)
+- `var gold: int = 0`
+- `var owned_divine_cards: Array[String] = []` (mảng ID `"DIVINE_01"`..`"DIVINE_10"` đã sở hữu)
+- `var player_deck_ids: Array[String] = []` (mảng 27 ID lá bài người chơi đã xếp; nếu rỗng sẽ tự sinh deck 27 lá chuẩn từ `CardDatabase`)
+- `var active_drink_buff: String = ""` (ID đồ uống bổ trợ cho duy nhất trận tiếp theo)
+- `var return_mode: String = "FRESH"` — các giá trị chuẩn:
+  - `"FRESH"` (mới vào game)
+  - `"VICTORY_LOOP"` (thắng Boss, vừa đi qua hành lang sau lưng Boss vòng ngược về Quán Rượu)
+  - `"DEFEAT_KNOCKBACK"` (thua Boss, vừa bị Boss tung chưởng đẩy văng khỏi cửa → tối đen → mở mắt tỉnh lại trong Quán Bar)
+- `var boss_room_entry_mode: String = "APPROACH"` — các giá trị chuẩn cho `boss_room_3d.tscn`:
+  - `"APPROACH"` (vừa bước qua cửa Boss để vào bàn đấu)
+  - `"POST_VICTORY"` (vừa thắng trận trên `game_scene.tscn`, quay lại phòng Boss để bước vào hành lang thoát vòng về Quán Rượu)
+  - `"POST_DEFEAT"` (vừa thua trận trên `game_scene.tscn`, quay lại phòng Boss để chạy cutscene Boss tung chưởng đẩy văng khỏi cửa → tối đen → tỉnh lại Quán Bar)
+- `var last_battle_boss_id: int = 1`
+- `var last_reward_gold: int = 0`
+- `var is_practice_mode: bool = false` (true khi ngồi vào Bàn đấu tập trong Quán Rượu)
+
+### 3.3. Các hàm nghiệp vụ bắt buộc
+1. `func is_shop_unlocked() -> bool`:
+   - Trả về `true` nếu `defeated_bosses.has(1)` hoặc `current_boss_checkpoint > 1` (Shop chỉ mở sau khi hạ Boss #1 Naamah).
+2. `func is_seal_lit(boss_id: int) -> bool`:
+   - Trả về `defeated_bosses.has(boss_id)`.
+3. `func get_lit_seal_count() -> int`:
+   - Trả về `defeated_bosses.size()`.
+4. `func has_completed_all_seals() -> bool`:
+   - Trả về `defeated_bosses.size() >= 10` (đủ 10/10 ấn -> Lá bài Cây Qliphoth thành Chìa Khóa Phá Đảo).
+5. `func get_max_divine_cards_allowed() -> int`:
+   - Đúng mốc Game Designer đã chốt:
+     - Nếu `current_boss_checkpoint >= 8` hoặc `defeated_bosses.has(7)`: trả về `3` (Boss #8 → #10).
+     - Nếu `current_boss_checkpoint >= 5` hoặc `defeated_bosses.has(4)`: trả về `2` (Boss #5 → #7).
+     - Ngược lại: trả về `1` (Boss #1 → #4).
+6. `func record_boss_victory(boss_id: int) -> Dictionary`:
+   - Ghi nhận thắng Boss `#boss_id`:
+     - `var was_shop_unlocked: bool = is_shop_unlocked()`
+     - Nếu chưa có `boss_id` trong `defeated_bosses`, thêm vào và sắp xếp tăng dần.
+     - Cộng tiền thưởng thắng: `var earned: int = 100 + boss_id * 50`. `gold += earned`.
+     - Cập nhật checkpoint: `current_boss_checkpoint = clampi(maxi(current_boss_checkpoint, boss_id + 1), 1, 10)`.
+     - Xóa `active_drink_buff = ""`.
+     - Đặt `last_battle_boss_id = boss_id`, `last_reward_gold = earned`, `boss_room_entry_mode = "POST_VICTORY"`, `return_mode = "VICTORY_LOOP"`.
+     - Trả về `{"gold_earned": earned, "new_checkpoint": current_boss_checkpoint, "shop_just_unlocked": (not was_shop_unlocked and is_shop_unlocked()), "seal_unlocked": boss_id}`.
+7. `func record_boss_defeat(boss_id: int) -> Dictionary`:
+   - Ghi nhận thua Boss `#boss_id`:
+     - **Checkpoint giữ nguyên tại `boss_id`** (nếu `boss_id > current_boss_checkpoint` thì giữ `boss_id`, không tụt về Boss #1).
+     - Cộng tiền an ủi: `var consolation: int = 25 + boss_id * 5`. `gold += consolation`.
+     - Xóa `active_drink_buff = ""`.
+     - Đặt `last_battle_boss_id = boss_id`, `last_reward_gold = consolation`, `boss_room_entry_mode = "POST_DEFEAT"`, `return_mode = "DEFEAT_KNOCKBACK"`.
+     - Trả về `{"consolation_gold": consolation, "checkpoint": current_boss_checkpoint}`.
+8. `func validate_custom_deck(card_ids: Array[String]) -> Dictionary`:
+   - Kiểm tra `card_ids.size() == CardEngine.DECK_SIZE` (27 lá).
+   - Đếm số lá có tiền tố `"DIVINE_"` hoặc `CardDatabase.get_card(id).is_divine()`: không được vượt quá `get_max_divine_cards_allowed()`.
+   - Trả về `{"valid": bool, "reason": String, "divine_count": int, "max_divine": int}`.
+9. `func set_player_deck(card_ids: Array[String]) -> bool`:
+   - Validate bằng `validate_custom_deck(card_ids)`; nếu hợp lệ thì lưu vào `player_deck_ids` và trả về `true`.
+10. `func build_player_deck_resources() -> Array[CardResource]`:
+    - Nếu `player_deck_ids.size() == CardEngine.DECK_SIZE`, map ra `Array[CardResource]` (bỏ qua ID TBD chưa có trong DB và bù bằng bài cơ bản nếu cần). Nếu rỗng, dùng `CardEngine.setup_default_deck()` để sinh 27 lá chuẩn và lưu ID vào `player_deck_ids`.
+11. `func buy_drink_buff(drink_id: String, cost: int) -> bool`:
+    - Kiểm tra `is_shop_unlocked()` và `gold >= cost` và `active_drink_buff == ""`; trừ tiền, gán `active_drink_buff = drink_id`, trả về `true`.
+12. `func get_shop_drinks_catalog() -> Array[Dictionary]` & `func get_divine_cards_slots() -> Array[Dictionary]`:
+    - Trả về khung dữ liệu Quầy Bar (10 slot `DIVINE_01`..`DIVINE_10` đánh dấu `tbd = true` chờ Designer chốt hiệu ứng; 3 mẫu đồ uống placeholder rõ nhãn `[TBD - Khung thử nghiệm]` có giá tiền để test luồng mua/dùng).
+
+---
+
+## 4. KIỂM THỬ TỰ ĐỘNG (`src/core/test_runner.gd`)
+- Giữ nguyên **100% 26 test cũ** (cập nhật tổng thành `30`).
+- Bổ sung 4 test mới (`27..30`):
+  - `27`: `test_campaign_checkpoint_and_defeat_consolation` — Thua Boss #4 giữ checkpoint #4, cộng tiền an ủi > 0, `boss_room_entry_mode == "POST_DEFEAT"`, `return_mode == "DEFEAT_KNOCKBACK"`.
+  - `28`: `test_campaign_shop_unlock_and_qliphoth_seals` — Ban đầu `is_shop_unlocked() == false`; thắng Boss #1 mở Shop + sáng ấn #1; thắng đủ 1..10 -> `has_completed_all_seals() == true`.
+  - `29`: `test_divine_card_deck_cap_progression` — Kiểm tra `get_max_divine_cards_allowed()` và `validate_custom_deck()` đúng mốc: Boss 1–4 tối đa 1 lá, Boss 5–7 tối đa 2 lá, Boss 8–10 tối đa 3 lá, đủ 27 lá.
+  - `30`: `test_tavern_and_boss_room_3d_scenes_load` — Kiểm tra `tavern_hub_3d.tscn` và `boss_room_3d.tscn` (nếu đã tồn tại, fallback graceful nếu Ag3 chưa xong) instantiate sạch, có node `FPSPlayer` và các vùng tương tác cốt lõi.

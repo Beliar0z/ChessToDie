@@ -1,0 +1,98 @@
+[gd_scene load_steps=2 format=3 uid="uid://ms01megaslot01"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mega_bg"]
+bg_color = Color(0.0862745, 0.0352941, 0.0627451, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.85098, 0.219608, 0.282353, 0.88)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0.08, 0.01, 0.03, 0.65)
+shadow_size = 5
+shadow_offset = Vector2(0, 2)
+
+[node name="MegaSlot" type="Control"]
+custom_minimum_size = Vector2(148, 206)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 148.0
+offset_bottom = 206.0
+
+[node name="SlotBackground" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_mega_bg")
+
+[node name="CardContainer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SlotLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -64.0
+offset_top = -22.0
+offset_right = 64.0
+offset_bottom = 22.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.960784, 0.619608, 0.0431373, 0.72)
+theme_override_font_sizes/font_size = 12
+text = "MEGA
+DOMAIN"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="GlowBorder" type="ReferenceRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 2.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+border_color = Color(0.960784, 0.619608, 0.0431373, 0.98)
+border_width = 3.5
+editor_only = false
+
+[node name="StatusTag" type="Label" parent="."]
+visible = false
+z_index = 6
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = -18.0
+offset_bottom = -2.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.996078, 0.952941, 0.780392, 1)
+theme_override_colors/font_outline_color = Color(0.55, 0.06, 0.1, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "VĨNH VIỄN"
+horizontal_alignment = 1
+vertical_alignment = 1

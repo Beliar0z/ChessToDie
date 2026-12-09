@@ -44,11 +44,20 @@
     - [x] Thiết kế lại `card_ui.tscn` 4 phần bằng `StyleBoxFlat` và vẽ đủ 51 icon SVG riêng biệt (`assets/sprites/cards/icons/`).
     - [x] Triển khai `VFXManager` (bay bài vào `ActiveSlot`, 6 hiệu ứng chiêu thức trên ô cờ, Screen Shake) và áp trực tiếp 5 shader bàn cờ.
     - [x] Bố cục UI Modular chuẩn Chess.com (`main_theme.tres`, tọa độ `a–h`/`1–8`, chấm nước đi & vòng ăn quân mượt), tự chụp `tasks/ui_preview.png` và đạt **14/14** Headless Test PASS.
-  - [ ] **Giai đoạn 2B: AI Boss Roguelike & Cánh cửa 3D:**
-    - [ ] Xây dựng AI Boss với trạng thái Fog of War (không đọc lén bài úp).
-    - [ ] Tích hợp giao diện chọn 10 cánh cửa Roguelike 3D (Forward+).
+  - [~] **Giai đoạn 2B: 10 Boss Qliphoth, 20 Lá Mega, AI Boss Roguelike & 10 Cánh Cửa 3D:**
+    - [x] **Ag2 (Core):** `CardType.MEGA` + 20 lá Mega (`MEGA_01`..`MEGA_20`), `MegaManager` (Ô Mega riêng, duy trì vĩnh viễn theo chu kỳ/Lãnh địa), quân mới `BLACK_CROW`, `BossDatabase` (10 Boss Qliphoth), `BossAI` (Fog of War — không đọc lén bài úp), mở rộng `test_runner.gd` lên **26/26 PASS**.
+    - [x] **Ag3 (Godot UI/3D):** Thêm `mega_slot.tscn` (`PlayerMegaSlot`/`OpponentMegaSlot`), tích hợp khung `frame_mega.png` & mặt lưng `the_abyss_back.png`, nối `BLACK_CROW` + theme bàn cờ riêng theo từng Boss + chế độ đấu `BossAI`, dựng scene 3D Forward+ chọn 10 cánh cửa Qliphoth (`assets/ui/door_select_3d.tscn`).
+    - [x] **Ag4 (Blender 3D):** Render `black_crow_white.png` / `black_crow_black.png` (`64x64` 3D-to-Pixel) và xuất 10 mô hình cánh cửa Qliphoth 3D (`assets/models/door_01.glb`..`door_10.glb`).
+    - [ ] **Ag5 (SD Forge + Pillow):** Vẽ 20 tranh lá Mega (`assets/sprites/cards/art/mega_01.png`..`mega_20.png`) khi bật SD Forge và cập nhật `assets/manifest.json`.
 
-- [ ] **Milestone 3: Kiểm thử Chéo (QA), Đóng gói & Nghiệm thu (Delivery)**
+- [~] **Milestone 3: Vòng Lặp 3D Nhập Vai (Diegetic Loop), Kiểm thử Chéo (QA) & Đóng gói**
+  - [x] **Giai đoạn 3A: Khung Vòng Lặp 3D Góc Nhìn Thứ Nhất (Những phần đã chốt):**
+    - [x] **Ag2 (Core):** `CampaignState` (Checkpoint theo Boss, tiền thắng/tiền an ủi khi thua, mở Shop sau Boss #1, 10 ấn Qliphoth, giới hạn 1/2/3 lá Bài Thần Thánh theo mốc Boss 1–4 / 5–7 / 8–10, validate bộ 27 lá, khung Đồ uống bổ trợ) + `CardType.DIVINE` + mở rộng `test_runner.gd` lên **30/30 PASS**.
+    - [x] **Ag3 (Godot 3D/UI):** `FPSPlayer` (`WASD` + chuột + `[E]` tương tác), Quán Rượu Spawn Hub (`tavern_hub_3d.tscn` — tường trái tranh Menu/Settings/Deck Builder, bàn tập Tutorial, quầy Bar + Bartender + Lá bài Record Cây Qliphoth 10 ấn, hành lang loading kiểu God of War với `load_threaded_request` + `door_XX.glb`), Phòng Boss 3D Modular (`boss_room_3d.tscn` — bàn Boss, hành lang thoát vòng về Quán Rượu, cutscene thua Boss tung chưởng đẩy văng khỏi cửa → tối đen → mở mắt tỉnh lại Quán Bar), nối `game_controller.gd` & đặt `tavern_hub_3d.tscn` làm `main_scene`.
+  - [x] **Giai đoạn 3A+ (Đại tu Đồ họa 3D Dark Gothic PBR & Vẽ lại Lá bài Cây Qliphoth tách lớp):**
+    - [x] **Ag4 (Blender 5.3):** Xuất 10/10 mô hình Dark Gothic PBR `.glb` (`assets/models/tavern/`: `bar_counter`, `bar_stool`, `practice_table`, `lantern_chandelier`, `wall_torch`, `gothic_arch`, `painting_frame`, `qliphoth_stand`, `bartender_npc`, `boss_throne_table`).
+    - [x] **Ag3 (Art & Godot Forward+):** Vẽ lại 100% nguyên bản `qliphoth_record_card.png` (`592x824`) + 10 lớp Sigil phát sáng `qliphoth_seals/seal_01..10.png`, sinh 12 PBR Textures (`assets/textures/pbr/`), bật ACES/SSAO/Volumetric Fog/Shadows/Candle Flicker/Dust Particles cho `tavern_hub_3d` & `boss_room_3d` (**30/30 PASS**, 0 SCRIPT ERROR).
+  - [ ] **Giai đoạn 3B (Chờ Game Designer chốt):** 10 Theme Phòng Boss + Bàn cờ, hiệu ứng 10 Lá Bài Thần Thánh + Đồ uống bổ trợ, và cơ chế Cánh cửa Phá Đảo.
   - [ ] Chạy tự động `godot --headless -s res://src/core/test_runner.gd` kiểm tra 100% ca kiểm thử.
   - [ ] Đối chiếu 1:1 giữa Asset gọi trong `src/` và Asset thực tế trong `assets/`.
   - [ ] Xuất báo cáo nghiệm thu hoàn chỉnh trình Game Designer.

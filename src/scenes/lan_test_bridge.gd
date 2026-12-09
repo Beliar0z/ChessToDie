@@ -41,12 +41,12 @@ func _build_ui() -> void:
 	sb.content_margin_bottom = 4.0
 	add_theme_stylebox_override("panel", sb)
 
-	# Đặt gọn ở góc trên-phải của RightArea (trên đầu OpponentDeckSlot, không đè UI nào)
+	# Đặt gọn trên thanh tiện ích góc trên-phải (x=1404..1896, y=6..40, không đè BossDoorsButton hay RightArea)
 	set_anchors_preset(PRESET_TOP_RIGHT)
-	offset_left = -560.0
+	offset_left = -516.0
 	offset_top = 6.0
 	offset_right = -24.0
-	offset_bottom = 42.0
+	offset_bottom = 40.0
 
 	var hbox: HBoxContainer = HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 6)

@@ -213,6 +213,15 @@ func _create_tile_button(grid_index: int) -> BoardTileButton:
 	burn_rect.visible = false
 	btn.add_child(burn_rect)
 
+	# Per-tile Mega domain overlay (Samael traps / Zaraq lightning / Satariel fog)
+	var mega_rect: ColorRect = ColorRect.new()
+	mega_rect.name = "MegaZoneOverlay"
+	mega_rect.set_anchors_preset(PRESET_FULL_RECT)
+	mega_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mega_rect.color = Color(0, 0, 0, 0)
+	mega_rect.visible = false
+	btn.add_child(mega_rect)
+
 	# Crisp Chess.com coordinate labels (rank 1-8 on left edge, file a-h on bottom edge)
 	var coord_color: Color = board_theme["coord_on_light"] if is_light else board_theme["coord_on_dark"]
 	if pos.x == 0:
@@ -517,6 +526,7 @@ func update_board_visuals() -> void:
 		var tile: Control = tile_controls[index]
 		var hl: ColorRect = tile.find_child("Highlight", false, false) as ColorRect
 		var burn_rect: ColorRect = tile.find_child("BurnOverlay", false, false) as ColorRect
+		var mega_rect: ColorRect = tile.find_child("MegaZoneOverlay", false, false) as ColorRect
 		var piece_icon: TextureRect = tile.find_child("PieceIcon", false, false) as TextureRect
 		var status_icon: TextureRect = tile.find_child("StatusIcon", false, false) as TextureRect
 
@@ -539,6 +549,12 @@ func update_board_visuals() -> void:
 				b_mat.shader = _burn_shader_res
 				burn_rect.material = b_mat
 
+		# Per-tile Mega domain overlay (Samael traps, Zaraq lightning, Satariel fog)
+		if mega_rect != null:
+			var mega_col: Color = _get_mega_zone_overlay_color(pos) if has_board else Color(0, 0, 0, 0)
+			mega_rect.visible = mega_col.a > 0.01
+			mega_rect.color = mega_col
+
 		if piece_icon != null:
 			if has_board:
 				var piece: PieceData = turn_manager.board.get_piece(pos)
@@ -551,7 +567,8 @@ func update_board_visuals() -> void:
 					piece_icon.visible = true
 
 					# Apply stealth.gdshader to ally stealthed piece, hide enemy stealthed piece (Fog of War)
-					if piece.is_stealth:
+					var is_stealthed_piece: bool = piece.is_stealth or bool(piece.get("stealth_until_checked"))
+					if is_stealthed_piece:
 						if allowed_control_team != -1 and int(piece.team) != allowed_control_team:
 							piece_icon.visible = false
 							piece_icon.material = null
@@ -588,8 +605,66 @@ func update_board_visuals() -> void:
 	if move_indicator_overlay != null:
 		move_indicator_overlay.queue_redraw()
 
+func _get_mega_zone_overlay_color(pos: Vector2i) -> Color:
+	if turn_manager == null or turn_manager.board == null:
+		return Color(0, 0, 0, 0)
+	var board: BoardState = turn_manager.board
+	var mm: Variant = turn_manager.get("mega_manager")
+
+	# 1. Satariel Fog (6-tile abyssal mist)
+	if _has_cell_in_container(board.get("satariel_fog_cells"), pos) \
+		or _has_cell_in_container(board.get("fog_cells"), pos) \
+		or (mm != null and (_has_cell_in_container(mm.get("satariel_fog_cells"), pos) or _has_cell_in_container(mm.get("satariel_zone"), pos))):
+		return Color(0.11, 0.08, 0.28, 0.68)
+
+	# 2. Zaraq Lightning Storm (electric cyan-gold)
+	if _has_cell_in_container(board.get("zaraq_lightning_cells"), pos) \
+		or _has_cell_in_container(board.get("lightning_cells"), pos) \
+		or (mm != null and (_has_cell_in_container(mm.get("zaraq_lightning_cells"), pos) or _has_cell_in_container(mm.get("lightning_cells"), pos))):
+		return Color(0.22, 0.78, 0.98, 0.46)
+
+	# 3. Samael Traps (explode = crimson, poison = toxic green, morph = violet)
+	var traps_dict: Variant = board.get("samael_traps")
+	if traps_dict == null and mm != null:
+		traps_dict = mm.get("samael_traps")
+	if typeof(traps_dict) == TYPE_DICTIONARY and (traps_dict as Dictionary).has(pos):
+		var trap_val: Variant = (traps_dict as Dictionary)[pos]
+		var trap_kind: String = ""
+		if typeof(trap_val) == TYPE_DICTIONARY:
+			trap_kind = String((trap_val as Dictionary).get("type", "")).to_lower()
+		else:
+			trap_kind = String(trap_val).to_lower()
+		if trap_kind.contains("explod") or trap_kind.contains("bomb") or trap_kind == "0":
+			return Color(0.90, 0.18, 0.16, 0.42)
+		if trap_kind.contains("poison") or trap_kind.contains("toxic") or trap_kind == "1":
+			return Color(0.22, 0.78, 0.30, 0.40)
+		if trap_kind.contains("morph") or trap_kind.contains("pawn") or trap_kind == "2":
+			return Color(0.68, 0.24, 0.88, 0.40)
+		return Color(0.85, 0.30, 0.22, 0.38)
+
+	if _has_cell_in_container(board.get("samael_explode_traps"), pos) or (mm != null and _has_cell_in_container(mm.get("samael_explode_traps"), pos)):
+		return Color(0.90, 0.18, 0.16, 0.42)
+	if _has_cell_in_container(board.get("samael_poison_traps"), pos) or (mm != null and _has_cell_in_container(mm.get("samael_poison_traps"), pos)):
+		return Color(0.22, 0.78, 0.30, 0.40)
+	if _has_cell_in_container(board.get("samael_morph_traps"), pos) or (mm != null and _has_cell_in_container(mm.get("samael_morph_traps"), pos)):
+		return Color(0.68, 0.24, 0.88, 0.40)
+
+	return Color(0, 0, 0, 0)
+
+func _has_cell_in_container(container: Variant, pos: Vector2i) -> bool:
+	if container == null:
+		return false
+	if typeof(container) == TYPE_ARRAY:
+		return (container as Array).has(pos)
+	if typeof(container) == TYPE_DICTIONARY:
+		return (container as Dictionary).has(pos)
+	return false
+
 func _get_piece_asset_path(piece: PieceData) -> String:
 	var team_str: String = "white" if piece.team == PieceData.Team.WHITE else "black"
+	var black_crow_val: int = int(PieceData.PieceType.get("BLACK_CROW", 13))
+	if int(piece.type) == black_crow_val:
+		return "res://assets/sprites/pieces/black_crow_" + team_str + ".png"
 	match piece.type:
 		PieceData.PieceType.PAWN: return "res://assets/sprites/pieces/pawn_" + team_str + ".png"
 		PieceData.PieceType.KNIGHT: return "res://assets/sprites/pieces/knight_" + team_str + ".png"

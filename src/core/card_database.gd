@@ -38,6 +38,12 @@ static func _create_card(id: String, title: String, type: CardResource.CardType,
 	card.icon_path = "res://assets/sprites/cards/art/" + id.to_lower() + ".png"
 	return card
 
+static func _create_mega_card(id: String, title: String, boss_idx: int, is_dom: bool, description: String, target_type: String = "NONE", tag: String = "") -> CardResource:
+	var card: CardResource = _create_card(id, title, CardResource.CardType.MEGA, 0, description, target_type, tag)
+	card.boss_index = boss_idx
+	card.is_domain = is_dom
+	return card
+
 static func _init_database() -> void:
 	_cards.clear()
 
@@ -95,3 +101,25 @@ static func _init_database() -> void:
 	_cards["PASSIVE_18"] = _create_card("PASSIVE_18", "Hỏa Diễm Tam Điểm", CardResource.CardType.PASSIVE, 0, "Nếu bản thân có 3 Tốt đường chéo, tạo dải lửa; mọi quân địch bước vào bị trừ 1đ.", "NONE", "FIRE_DIAGONAL")
 	_cards["PASSIVE_19"] = _create_card("PASSIVE_19", "Cộng Hưởng Bộc Phá", CardResource.CardType.PASSIVE, 0, "Khi dính hiệu ứng bị trừ điểm, lập tức buff +2 điểm cho toàn bộ quân đang chịu ảnh hưởng.", "NONE", "POINT_REACTIVE_BUFF")
 	_cards["PASSIVE_20"] = _create_card("PASSIVE_20", "Truy Hồn Trục Xuất", CardResource.CardType.PASSIVE, 0, "Quân địch vừa ăn quân đồng minh lập tức bị Ban trục xuất trong 2 lượt tiếp theo.", "NONE", "RETALIATION_BAN")
+
+	# 20 Mega Cards (10 Boss Qliphoth)
+	_cards["MEGA_01"] = _create_mega_card("MEGA_01", "Naamah — Mê Hoặc Tức Thời", 1, false, "Chu kỳ 3 lượt (vĩnh viễn): Thao túng 1 quân đối thủ <=3đ trong 1 lượt đi duy nhất.", "ENEMY_PIECE", "NAAMAH_CHARM")
+	_cards["MEGA_02"] = _create_mega_card("MEGA_02", "Lãnh Địa Nahemoth", 1, true, "Vĩnh viễn: Mỗi lượt ngẫu nhiên gây 1 trong 4 sự kiện lên đối thủ (khóa 2 quân, khóa ô Active, khóa toàn bộ Passive, hoặc tạo 10 ô cấm).", "NONE", "DOMAIN_NAHEMOTH")
+	_cards["MEGA_03"] = _create_mega_card("MEGA_03", "Lilith — Ảnh Phân Thân", 2, false, "Chu kỳ 4 lượt (vĩnh viễn): Tạo ngẫu nhiên 1 phân thân Mã/Tượng/Xe tồn tại 2 lượt (không ăn được quân > điểm bản thân).", "NONE", "LILITH_CLONE")
+	_cards["MEGA_04"] = _create_mega_card("MEGA_04", "Lãnh Địa Gamaliel", 2, true, "Chu kỳ 4 lượt (vĩnh viễn): Xáo trộn vị trí ngẫu nhiên các quân trên sân (miễn nhiễm quân có khiên/bất tử).", "NONE", "DOMAIN_GAMALIEL")
+	_cards["MEGA_05"] = _create_mega_card("MEGA_05", "Adramalech — Suy Tàn Huyết Ấn", 3, false, "Vĩnh viễn: Mỗi khi 1 quân bị ăn, 3 quân ngẫu nhiên đối thủ giảm 1đ/turn trong 2 turn (tổng -2đ).", "NONE", "ADRAMALECH_DECAY")
+	_cards["MEGA_06"] = _create_mega_card("MEGA_06", "Lãnh Địa Samael", 3, true, "Vĩnh viễn: Mỗi lượt đặt ngẫu nhiên bẫy trên ô trống: 7 ô nổ (chỉ nổ địch, trừ Vua/Bất tử), 7 ô độc (-2đ), 7 ô hóa Tốt.", "NONE", "DOMAIN_SAMAEL")
+	_cards["MEGA_07"] = _create_mega_card("MEGA_07", "Baal — Triệu Hồi Quạ Đen", 4, false, "Triệu hồi 2 quân Quạ Đen (chéo tối đa 3 ô + nhảy Mã) tại ô trống sân nhà.", "CELL", "BAAL_BLACK_CROW")
+	_cards["MEGA_08"] = _create_mega_card("MEGA_08", "Lãnh Địa Zaraq", 4, true, "Chu kỳ 2 lượt (vĩnh viễn): Giáng bão sấm sét vào 3-9 ô ngẫu nhiên; quân dính sét bị choáng không thể di chuyển tới lượt sau.", "NONE", "DOMAIN_ZARAQ")
+	_cards["MEGA_09"] = _create_mega_card("MEGA_09", "Belphegor — Lão Hóa Tức Thời", 5, false, "Chu kỳ 3 lượt (vĩnh viễn): Lão hóa 2 quân đối thủ biến thành Tốt trong 1 lượt.", "ENEMY_PIECE", "BELPHEGOR_AGE")
+	_cards["MEGA_10"] = _create_mega_card("MEGA_10", "Lãnh Địa Thagirion", 5, true, "Chu kỳ 3 lượt (vĩnh viễn): Đưa ngẫu nhiên 2 quân cờ về mộ tạm thời trong 1 lượt rồi trả lại sân.", "NONE", "DOMAIN_THAGIRION")
+	_cards["MEGA_11"] = _create_mega_card("MEGA_11", "Asmodeus — Hỏa Ngục Ký Sinh", 6, false, "Gắn bom vào 1 quân địch hoặc đồng minh; sau 3 turn phát nổ tiêu diệt mọi quân trong bán kính 2 ô (trừ bất tử).", "PIECE", "ASMODEUS_BOMB")
+	_cards["MEGA_12"] = _create_mega_card("MEGA_12", "Lãnh Địa Golachab", 6, true, "Chu kỳ 3 lượt (vĩnh viễn): Nguyền tối đa 3 quân trong 2 lượt; nếu số lần đi * tổng khoảng cách đi > 8 thì phát nổ chết ngay.", "NONE", "DOMAIN_GOLACHAB")
+	_cards["MEGA_13"] = _create_mega_card("MEGA_13", "Astaroth — Tiến Hóa Vô Hạn", 7, false, "Chọn 1 quân đồng minh tiến hóa: ăn quân cướp điểm cộng dồn, sao chép nước đi theo mốc điểm (3/5/7/9/11/20đ), đủ 25đ thành Vua.", "ALLY_PIECE", "ASTAROTH_EVOLVE")
+	_cards["MEGA_14"] = _create_mega_card("MEGA_14", "Lãnh Địa Gha", 7, true, "Chu kỳ 8 lượt (vĩnh viễn): Tiêu diệt 1 quân đối thủ theo bậc tiến trình (5 Tốt -> 2 Mã/Tượng -> 1 Xe -> Hậu).", "NONE", "DOMAIN_GHA")
+	_cards["MEGA_15"] = _create_mega_card("MEGA_15", "Lucifuge — Ẩn Thân Hoàng Đế", 8, false, "Tàng hình Vua đồng minh cho đến khi bị chiếu mới mất hiệu ứng.", "NONE", "LUCIFUGE_STEALTH_KING")
+	_cards["MEGA_16"] = _create_mega_card("MEGA_16", "Lãnh Địa Satariel", 8, true, "Chu kỳ 4 lượt (vĩnh viễn): Tạo vùng sương mù 6 ô liền kề; quân đồng minh bên trong không thể bị thấy/ăn/dính hiệu ứng nhưng vẫn ăn được bên ngoài.", "CELL", "DOMAIN_SATARIEL")
+	_cards["MEGA_17"] = _create_mega_card("MEGA_17", "Beelzebub — Đảo Ngược Nhận Thức", 9, false, "Quân địch vừa ăn quân đồng minh sẽ bị đảo ngược: quân đồng minh hồi sinh về chỗ cũ còn quân địch ăn nó bị tiêu diệt.", "NONE", "BEELZEBUB_REVERSE")
+	_cards["MEGA_18"] = _create_mega_card("MEGA_18", "Lãnh Địa Ghagiel", 9, true, "Vĩnh viễn: Debuff gây lên đối phương x2 thời gian/số lượng, đồng thời debuff nhận vào giảm 1/2 (tối thiểu 1 turn).", "NONE", "DOMAIN_GHAGIEL")
+	_cards["MEGA_19"] = _create_mega_card("MEGA_19", "Satan & Moloch — Bản Thể Vĩnh Cửu", 10, false, "Tạo 1 phân thân vĩnh viễn của bất kỳ quân nào trên sân (kể cả Siêu quân), ăn quân bình thường, chỉ chết khi bị ăn.", "PIECE", "SATAN_PERM_CLONE")
+	_cards["MEGA_20"] = _create_mega_card("MEGA_20", "Lãnh Địa Thaumiel", 10, true, "Chu kỳ 2 lượt (vĩnh viễn): Ngẫu nhiên gây Vụ nổ trung tâm 5 ô trừ tổng điểm/(số quân*2), hoặc Xoáy 3x5 tâm d4/d5 hút & diệt tâm + 2 ô.", "NONE", "DOMAIN_THAUMIEL")

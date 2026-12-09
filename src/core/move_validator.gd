@@ -6,7 +6,7 @@ extends RefCounted
 static func get_pseudo_legal_moves(board: BoardState, from_pos: Vector2i, holy_war_active: bool = false, include_castling: bool = true) -> Array[Vector2i]:
 	var moves: Array[Vector2i] = []
 	var piece: PieceData = board.get_piece(from_pos)
-	if piece == null or piece.is_locked or piece.is_banned:
+	if piece == null or piece.is_locked or piece.is_banned or piece.lightning_stunned_turns > 0:
 		return moves
 	if piece.type == PieceData.PieceType.SCARECROW or piece.type == PieceData.PieceType.HEAL_POINT:
 		return moves
@@ -36,6 +36,37 @@ static func get_pseudo_legal_moves(board: BoardState, from_pos: Vector2i, holy_w
 				_add_queen_moves(board, from_pos, piece, moves, holy_war_active)
 				return moves
 
+	# Astaroth Evolution (MEGA_13): copy moves by point milestone
+	if piece.is_evolving and piece.type != PieceData.PieceType.KING:
+		if piece.points >= 20:
+			_add_super_queen_moves(board, from_pos, piece, moves, holy_war_active)
+			return moves
+		elif piece.points >= 11:
+			_add_super_rook_moves(board, from_pos, piece, moves, holy_war_active)
+			return moves
+		elif piece.points >= 9:
+			_add_queen_moves(board, from_pos, piece, moves, holy_war_active)
+			return moves
+		elif piece.points >= 7:
+			_add_super_knight_moves(board, from_pos, piece, moves, holy_war_active)
+			var sb_moves: Array[Vector2i] = []
+			_add_super_bishop_moves(board, from_pos, piece, sb_moves, holy_war_active)
+			for m in sb_moves:
+				if not moves.has(m):
+					moves.append(m)
+			return moves
+		elif piece.points >= 5:
+			_add_rook_moves(board, from_pos, piece, moves, holy_war_active)
+			return moves
+		elif piece.points >= 3:
+			_add_knight_moves(board, from_pos, piece, moves, holy_war_active)
+			var b_moves: Array[Vector2i] = []
+			_add_bishop_moves(board, from_pos, piece, b_moves, holy_war_active)
+			for m in b_moves:
+				if not moves.has(m):
+					moves.append(m)
+			return moves
+
 	match piece.type:
 		PieceData.PieceType.PAWN:
 			_add_pawn_moves(board, from_pos, piece, moves, holy_war_active)
@@ -59,6 +90,8 @@ static func get_pseudo_legal_moves(board: BoardState, from_pos: Vector2i, holy_w
 			_add_super_rook_moves(board, from_pos, piece, moves, holy_war_active)
 		PieceData.PieceType.SUPER_QUEEN:
 			_add_super_queen_moves(board, from_pos, piece, moves, holy_war_active)
+		PieceData.PieceType.BLACK_CROW:
+			_add_black_crow_moves(board, from_pos, piece, moves, holy_war_active)
 
 	return moves
 
@@ -79,6 +112,14 @@ static func _can_occupy_or_capture(board: BoardState, from_pos: Vector2i, to_pos
 
 	# Cannot capture allies
 	if target.team == piece.team:
+		return false
+
+	# Satariel Fog protection (MEGA_16): ally pieces inside Satariel fog cannot be captured
+	if board.satariel_fog_cells.has(to_pos) and int(target.team) == board.satariel_owner:
+		return false
+
+	# Lilith temporary clone restriction (MEGA_03): cannot capture pieces with points > own points
+	if piece.temporary_clone_turns > 0 and target.points > piece.points:
 		return false
 
 	# Decision A in Holy War: King can capture King directly
@@ -211,6 +252,35 @@ static func _add_queen_moves(board: BoardState, from_pos: Vector2i, piece: Piece
 static func _add_super_queen_moves(board: BoardState, from_pos: Vector2i, piece: PieceData, moves: Array[Vector2i], holy_war_active: bool) -> void:
 	_add_queen_moves(board, from_pos, piece, moves, holy_war_active)
 	_add_knight_moves(board, from_pos, piece, moves, holy_war_active)
+
+static func _add_black_crow_moves(board: BoardState, from_pos: Vector2i, piece: PieceData, moves: Array[Vector2i], holy_war_active: bool) -> void:
+	# Diagonal rays up to 3 squares
+	var dirs: Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
+	for dir in dirs:
+		var cur: Vector2i = from_pos + dir
+		for step in range(3):
+			if not board.is_valid_cell(cur):
+				break
+			if board.is_cell_forbidden(cur):
+				break
+			if board.river_barrier_active and ((cur.y == 4 and cur.y - dir.y == 3) or (cur.y == 3 and cur.y - dir.y == 4)):
+				break
+			var target: PieceData = board.get_piece(cur)
+			if target == null:
+				if not moves.has(cur):
+					moves.append(cur)
+			else:
+				if _can_occupy_or_capture(board, from_pos, cur, piece, holy_war_active):
+					if not moves.has(cur):
+						moves.append(cur)
+				break
+			cur += dir
+	# Plus Knight L-shape jumps
+	var k_moves: Array[Vector2i] = []
+	_add_knight_moves(board, from_pos, piece, k_moves, holy_war_active)
+	for km in k_moves:
+		if not moves.has(km):
+			moves.append(km)
 
 static func _add_king_moves(board: BoardState, from_pos: Vector2i, piece: PieceData, moves: Array[Vector2i], holy_war_active: bool, include_castling: bool = true) -> void:
 	var dirs: Array[Vector2i] = [

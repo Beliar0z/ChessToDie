@@ -12,8 +12,10 @@ signal card_unhovered()
 const CARD_UI_SCENE_PATH: String = "res://assets/ui/card_ui.tscn"
 const FRAME_ACTIVE_PATH: String = "res://assets/ui/textures/frame_active.png"
 const FRAME_PASSIVE_PATH: String = "res://assets/ui/textures/frame_passive.png"
+const FRAME_MEGA_PATH: String = "res://assets/ui/textures/frame_mega.png"
 const CARD_BACK_ACTIVE_PATH: String = "res://assets/sprites/cards/the_sun_back.png"
 const CARD_BACK_PASSIVE_PATH: String = "res://assets/sprites/cards/the_moon_back.png"
+const CARD_BACK_MEGA_PATH: String = "res://assets/sprites/cards/the_abyss_back.png"
 
 const COLOR_ACTIVE_ACCENT: Color = Color("#F4A236")
 const COLOR_ACTIVE_BADGE_BG: Color = Color(0.24, 0.06, 0.09, 0.95)
@@ -206,6 +208,13 @@ func _animate_holder_transform(holder: DraggableCardSlot, target_pos: Vector2, t
 		holder.rotation_degrees = target_rot
 		holder.scale = target_scale
 
+static func is_card_mega(card: CardResource) -> bool:
+	if card == null:
+		return false
+	if card.has_method("is_mega"):
+		return bool(card.call("is_mega"))
+	return int(card.card_type) == 2 or card.id.begins_with("MEGA_")
+
 static func populate_card_node(node: Control, card: CardResource) -> void:
 	if node == null or card == null:
 		return
@@ -218,7 +227,8 @@ static func populate_card_node(node: Control, card: CardResource) -> void:
 	var frame_rect: TextureRect = node.find_child("CardFrame", true, false) as TextureRect
 	var card_bg: Control = node.find_child("CardBg", true, false) as Control
 
-	var is_act: bool = card.is_active()
+	var is_mega: bool = is_card_mega(card)
+	var is_act: bool = (not is_mega) and card.is_active()
 
 	if card_bg != null:
 		card_bg.visible = false
@@ -260,7 +270,7 @@ static func populate_card_node(node: Control, card: CardResource) -> void:
 	if frame_rect != null:
 		frame_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		frame_rect.modulate = Color(1.0, 1.0, 1.0, 1.0)
-		var frame_path: String = FRAME_ACTIVE_PATH if is_act else FRAME_PASSIVE_PATH
+		var frame_path: String = FRAME_MEGA_PATH if is_mega else (FRAME_ACTIVE_PATH if is_act else FRAME_PASSIVE_PATH)
 		if ResourceLoader.exists(frame_path):
 			frame_rect.texture = load(frame_path) as Texture2D
 

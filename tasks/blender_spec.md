@@ -1,33 +1,38 @@
-# BLENDER 3D-TO-PIXEL SPEC (AG4) — FULL BATCH PRODUCTION (24 QUÂN CỜ)
-**Tham chiếu phong cách:** `design/art_bible.md` & Mẫu Vàng đã duyệt (`tools/blender/render_golden_pawns.py`)  
-**Blender CLI:** `E:\blender\blender.exe` (luôn chạy `--background --python`)
+# BLENDER 3D SPEC (AG4) — MILESTONE 3A++: CINEMATIC DARK GOTHIC HERO PROPS & CHARACTER POLISH
+**Mục tiêu:** Nâng cấp Quán Rượu & Phòng Boss từ "khá ổn" lên **chất lượng Dark Fantasy AA** (giàu chi tiết kể chuyện, hết mảng tường trống, nhân vật có chiều sâu sắc nét) — giữ nguyên toàn bộ 10 `.glb` hiện có và **bổ sung 4 Hero Props mới + nâng cấp 2 nhân vật (`bartender_npc.glb`, `boss_throne_table.glb`)**!
+**Công cụ:** `E:\blender\blender.exe` (Blender 5.3.0, chạy `--background --python`).
 
-## 1. Mục tiêu sản xuất hàng loạt
-Tạo script `E:\ChessToDie\tools\blender\render_all_pieces.py` kế thừa chính xác hệ thống ánh sáng, camera, Freestyle outline `#0A080C`, 3-step CONSTANT Cel Shader và hậu kỳ hard-binary alpha từ `render_golden_pawns.py`, để render đủ **24 file PNG `64x64` RGBA** vào `E:\ChessToDie\assets\sprites\pieces\`:
+---
 
-### A. 12 Quân cờ chuẩn (White & Black)
-1. `pawn_white.png`, `pawn_black.png` *(giữ nguyên dáng Mẫu Vàng đã duyệt)*
-2. `knight_white.png`, `knight_black.png` *(đầu ngựa điêu khắc góc cạnh Gothic, bờm sắc nét, đế tròn)*
-3. `bishop_white.png`, `bishop_black.png` *(mũ giám mục chóp nhọn có khe cắt chéo đặc trưng, vòng cổ)*
-4. `rook_white.png`, `rook_black.png` *(tháp pháo đài trụ vuông/tròn có 4–5 lỗ châu mai răng cưa rõ ở đỉnh)*
-5. `queen_white.png`, `queen_black.png` *(thân thon cao, vương miện nhiều gai nhọn + viên ngọc đỉnh)*
-6. `king_white.png`, `king_black.png` *(cao nhất bộ cờ, vương miện dày + thánh giá lớn rõ nét trên đỉnh)*
+## 1. BỔ SUNG 4 MÔ HÌNH HERO PROPS MỚI VÀO `assets/models/tavern/`
+Tạo script mới `E:\ChessToDie\tools\blender\generate_tavern_hero_props.py` xuất 4 file `.glb` chi tiết cao (bevel, `shade_smooth`, vật liệu Principled BSDF PBR + Emission):
 
-### B. 10 Siêu Quân Cờ (Super Pieces — White & Black)
-Thiết kế dựa trên quân chuẩn tương ứng nhưng **oách hơn, to hơn ~10%, có thêm giáp vai / vương miện gai / hào quang tinh thể sắc nét** (tô điểm thêm mảng nhấn vàng `#F4A236` cho Siêu Quân Trắng và tím/đỏ hắc diện `#A83B1B` hoặc `#64B5F6` cho Siêu Quân Đen để phân biệt lập tức trên bàn cờ `64x64`!):
-7. `super_pawn_white.png`, `super_pawn_black.png` *(Tốt đội mũ giáp sừng / vương miện nhỏ + khiên)*
-8. `super_knight_white.png`, `super_knight_black.png` *(Ngựa chiến bọc giáp đầu + sừng kỳ lân / bờm lửa)*
-9. `super_bishop_white.png`, `super_bishop_black.png` *(Giám mục mũ cao hai tầng + vòng hào quang sau đỉnh)*
-10. `super_rook_white.png`, `super_rook_black.png` *(Pháo đài lớn 2 tầng lỗ châu mai + trụ giáp góc)*
-11. `super_queen_white.png`, `super_queen_black.png` *(Nữ hoàng vương miện đại đế gai lớn + đôi cánh/hào quang sau lưng)*
+1. **`assets/models/tavern/stone_fireplace.glb`** *(Đặt ở tường Nam `z = +5.9`, phía sau lưng người chơi khi mới spawn — lấp hoàn toàn bức tường trống & tạo nguồn sáng lửa ấm sống động!)*
+   - Lò sưởi đá khối Gothic rộng `3.2m`, cao `4.4m` (có ống khói vát lên chạm trần!), vòm miệng lò hình cung đá, bệ lò bằng đá dày đặt 2 chân nến đồng + đồng hồ/sọ trang trí, vỉ sắt rèn bên trong với củi gỗ cháy đen & cụm than hồng/ngọn lửa nhiều lớp phát sáng (`Emission` cam-đỏ rực!).
+   - Mặt lưng ốp tường tại `z = 0`, vươn ra `-Z` (`0.95m`) hướng vào phòng, đế `y = 0`.
+2. **`assets/models/tavern/oak_barrel_cluster.glb`** *(Cụm 3 thùng gỗ ủ rượu xếp góc quán rượu cho cực có không khí!)*
+   - 2 thùng gỗ đứng (bầu cong mượt bằng lathe, các đai sắt rèn có đinh tán, vòi đồng) + 1 thùng nằm ngang gác lên trên giá gỗ, thêm 1 chai rượu & cốc vại đặt trên nắp thùng.
+   - Tâm đế `y = 0`, chiếm cụm `~1.35m x 1.25m`, cao `~1.55m`.
+3. **`assets/models/tavern/gothic_bookshelf.glb`** *(Tủ sách cổ đặt góc quán rượu cạnh tường Nam/Đông-Tây)*
+   - Tủ gỗ sồi cao `2.85m`, rộng `1.75m`, sâu `0.48m` có chóp phào chỉ Gothic trên đỉnh, 5 tầng kệ xếp dày **40–50 cuốn sách bìa da đủ chiều cao & độ nghiêng tự nhiên** (đỏ rượu, xanh đêm, nâu da, gáy mạ vàng) + 1 quả cầu/lọ thuốc phát sáng + nến sáp chảy!
+   - Mặt lưng ở `z = 0`, vươn ra `-Z` hoặc `+Z` (chuẩn: mặt trước hướng `-Z`, mặt lưng ở `z = 0`), đế `y = 0`.
+4. **`assets/models/tavern/wainscot_panel.glb`** *(Mảng lam gỗ chân tường + phào chỉ chạy dọc tường Quán Rượu để xóa sạch cảm giác tường phẳng cắt vuông vào sàn!)*
+   - Dài `2.0m` (dọc trục `X` từ `-1.0..+1.0`), cao `1.15m` (`y = 0..1.15`), dày `0.10m`, gồm chân tường dày (baseboard), 3 ô khung panel gỗ chạm lõm, và gờ tay vịn trên đỉnh vát bevel.
 
-### C. 2 Thực thể đặc biệt trên bàn cờ
-12. `scarecrow.png` *(Bù nhìn rơm Gothic cắm trên cọc gỗ chữ thập, mũ rơm nhọn rách, bảng màu nâu rơm `#D8A85A` / `#7A4E24` + mắt phát sáng `#FFF0C2`)*
-13. `heal_point.png` *(Đài tinh thể hồi máu phát sáng nổi lơ lửng trên bệ đá nhỏ, bảng màu xanh ngọc/băng `#64F6B5` / `#1E9E6E` / `#E3F2FD`)*
+---
 
-## 2. Yêu cầu kỹ thuật & Nghiệm thu
-- Tất cả 24 file đều có kích thước chính xác **`64x64`**, mode **`RGBA`**, dung lượng > 0 KB, **alpha nhị phân tuyệt đối (`0` hoặc `255`)**, có viền đen Freestyle `#0A080C` và bóng đổ đế.
-- Chạy thành công lệnh:
-  `& "E:\blender\blender.exe" --background --python E:\ChessToDie\tools\blender\render_all_pieces.py`
-- Tự kiểm tra bằng Python (Pillow) đủ 24/24 file hợp lệ, không file nào rỗng hoặc mờ viền.
-- Không sửa `src/` hay `design/`.
+## 2. NÂNG CẤP CHI TIẾT 2 MÔ HÌNH NHÂN VẬT HIỆN CÓ (GHI ĐÈ TRỰC TIẾP, GIỮ NGUYÊN TỌA ĐỘ/HƯỚNG!)
+Cập nhật trong cùng script `generate_tavern_hero_props.py` (xuất đè lên 2 file cũ để tăng mạnh độ sắc nét khi nhìn cận cảnh):
+
+5. **`assets/models/tavern/bartender_npc.glb`** *(Nâng cấp từ bản cũ — giữ nguyên đế `y = 0`, cao `~1.84m`, mặt hướng `-X`)*:
+   - Thân hình mượt hơn với áo ghi-lê khuy đồng, **tạp dề da nâu sẫm có dây đai khóa đồng**, áo choàng vai xếp nếp mềm, khăn quàng cổ trắng ngà, bàn tay đang lau ly thủy tinh / giữ bình rượu cổ thon, mũ rộng vành kiểu thợ săn Gothic (Bloodborne/Van Helsing vibe!) che nửa trên khuôn mặt cùng đôi mắt hổ phách phát sáng sâu.
+6. **`assets/models/tavern/boss_throne_table.glb`** *(Nâng cấp từ bản cũ — giữ nguyên đế `y = 0`, Boss ngồi ở `-Z` nhìn về `+Z`)*:
+   - Bàn tế đàn đá chạm phù điêu cạnh bàn, trên bàn có **32 quân cờ tối giản cao cấp xếp đúng vị trí khai cuộc** + 2 chân nến 3 nhánh bằng đồng cổ hai bên!
+   - Ngai Vàng Gothic lưng cao `3.0m` chạm vòm nhọn & gai sắt rèn + đệm nhung đỏ thẫm.
+   - Thực thể Boss mặc áo choàng mũ trùm rộng xếp nhiều nếp vải mềm, **vương miện gai sắt đen trên mũ trùm**, 2 bàn tay đặt trên tay vịn ngai, 2 mắt phát sáng uy nghiêm nhìn thẳng về phía người chơi.
+
+---
+
+## 3. KIỂM TRA ĐẦU RA BẮT BUỘC
+- Chạy `& "E:\blender\blender.exe" --background --python E:\ChessToDie\tools\blender\generate_tavern_hero_props.py`.
+- Xác nhận đủ cả **6 file `.glb`** xuất sạch không lỗi, dung lượng đều > 15 KB.

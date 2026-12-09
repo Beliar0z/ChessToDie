@@ -24,7 +24,7 @@ mega 2 -Lãnh địa Golachab : Mỗi 3 lượt nguyền rủa ngẫu nhiên cá
 số lần di chuyển * khoảng cách di chuyển(số đã đi lưu ý: mã đi thì tính là 2 ô) > 8 thì sẽ kích hoạt nổ hiệu ứng kéo dài trong 2 lượt  
 
 #7 Astaroth :
-mega1: chọn 1 quân cờ để tiến hóa , khi được chọn quân cờ này khi ăn quân của địch hoặc của đồng minh sẽ cướp được sô điểm = giá trị của quân cờ .Mỗi mốc điểm thì sẽ mang đặc điểm và sao chép đc cách di chuyển của quân cờ có số điểm tương đương(ví dụ khi 1 con tốt đc chọn làm tiến hóa ăn đc 1 mã và tốt thì sẽ +4đ + vs số điểm ban đầu của nó là 1 thì kết quả là =5 thì nó có thể đi như xe ví dụ khác là khi 1 xe ăn đc 4 tốt thì nó sẽ tiến hóa thành hậu). Đồng thời các quân cờ này cũng có thể trở thành siêu quân khi đạt đc mốc điểm tương đồng vs siêu quân. Khi ăn đủ 20đ thì có thể thành vua 
+mega1: chọn 1 quân cờ để tiến hóa , khi được chọn quân cờ này khi ăn quân của địch hoặc của đồng minh sẽ cướp được sô điểm = giá trị của quân cờ .Mỗi mốc điểm thì sẽ mang đặc điểm và sao chép đc cách di chuyển của quân cờ có số điểm tương đương(ví dụ khi 1 con tốt đc chọn làm tiến hóa ăn đc 1 mã và tốt thì sẽ +4đ + vs số điểm ban đầu của nó là 1 thì kết quả là =5 thì nó có thể đi như xe ví dụ khác là khi 1 xe ăn đc 4 tốt thì nó sẽ tiến hóa thành hậu). Đồng thời các quân cờ này cũng có thể trở thành siêu quân khi đạt đc mốc điểm tương đồng vs siêu quân. Khi ăn đủ 25đ thì có thể thành vua 
 mega2 - Lãnh địa Gha : mỗi 8 lượt thì sẽ được tiêu diệt 1 quân cờ theo thứ tự từ điểm đến lớn(ăn đủ 3 xog đến ít nhất 2 con mã hoặc tượng xog ms ăn xe ms ăn được hậu(5 tốt 2 mã or tượng 1 xe))
 
 #8 Lucifuge Rofocale 
